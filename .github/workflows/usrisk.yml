@@ -19,6 +19,8 @@ jobs:
           python-version: "3.11"
       - run: pip install --quiet requests
       - name: Fetch US risk proxies
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python scripts/fetch_usrisk.py
       - name: Commit if changed
         run: |
