@@ -1539,7 +1539,8 @@ function drawUSRISK(){
   }
   metaChip('usrMeta', oas.length&&(oas.at(-1).v-(oas.length>21?oas.at(-21).v:oas[0].v))>0?'down':'neu',
     `OAS ${oas.length?oas.at(-1).date.slice(5):'—'} · NAAIM ${naaim.length?naaim.at(-1).date.slice(5):'—'}`);
-  document.getElementById('usrNote').innerHTML=`替代 FINRA(月更、落後 1~2 個月)的即時槓桿/風險參考:<b>HY 信用利差</b>每日更新,利差擴大=信用緊縮、去槓桿壓力升高;<b>NAAIM</b>為主動經理人每週實際股票曝險(0~200%,>100=加槓桿做多、<0=淨放空),極高常為過熱、極低常為過度悲觀。<span style="color:var(--muted)"> ※ 參考指標,非投資建議。</span>`;
+  const oasHint = !oas.length ? '<span style="color:#d97706">(HY 利差待設定免費 FRED API 金鑰後顯示)</span> ' : '';
+  document.getElementById('usrNote').innerHTML=`${oasHint}替代 FINRA(月更、落後 1~2 個月)的即時槓桿/風險參考:<b>HY 信用利差</b>每日更新,利差擴大=信用緊縮、去槓桿壓力升高;<b>NAAIM</b>為主動經理人每週實際股票曝險(0~200%,>100=加槓桿做多、<0=淨放空),極高常為過熱、極低常為過度悲觀。<span style="color:var(--muted)"> ※ 參考指標,非投資建議。</span>`;
 }
 
 function drawFINRA(){
