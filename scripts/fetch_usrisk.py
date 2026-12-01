@@ -39,10 +39,9 @@ def _get(url, tries=3, timeout=60):
     raise last
 
 
-def fetch_hyoas():
-    # 限定起始日,避免抓取 1996 起全歷史造成 FRED 逾時(graph CSV 無金鑰)
-    cosd = (datetime.now(timezone.utc) - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
-    r = _get(f"{FRED_CSV_BASE}&cosd={cosd}")
+def _hyoas_from_csv(cosd):
+    # 無金鑰 graph CSV;限定起始日避免抓全歷史
+    r = _get(f"{FRED_CSV_BASE}&cosd={cosd}", tries=2, timeout=30)
     rows = []
     for line in r.content.decode("utf-8", "replace").splitlines()[1:]:
         parts = line.split(",")
@@ -51,9 +50,42 @@ def fetch_hyoas():
         d, v = parts[0].strip(), num(parts[1])
         if re.match(r"\d{4}-\d{2}-\d{2}", d) and v is not None:
             rows.append({"date": d, "v": round(v, 2)})
+    return rows
+
+
+def _hyoas_from_api(cosd):
+    # FRED 官方 API(需免費金鑰,較穩);host 與 graph CSV 不同
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if not key:
+        return []
+    url = ("https://api.stlouisfed.org/fred/series/observations"
+           f"?series_id=BAMLH0A0HYM2&api_key={key}&file_type=json"
+           f"&observation_start={cosd}&sort_order=asc")
+    data = _get(url, tries=2, timeout=30).json().get("observations", [])
+    rows = []
+    for o in data:
+        v = num(o.get("value"))
+        d = o.get("date", "")
+        if re.match(r"\d{4}-\d{2}-\d{2}", d) and v is not None:
+            rows.append({"date": d, "v": round(v, 2)})
+    return rows
+
+
+def fetch_hyoas():
+    cosd = (datetime.now(timezone.utc) - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
+    rows, errs = [], []
+    for name, fn in (("csv", _hyoas_from_csv), ("api", _hyoas_from_api)):
+        try:
+            rows = fn(cosd)
+            if rows:
+                print(f"[usrisk] HY OAS via {name}", file=sys.stderr)
+                break
+        except Exception as e:
+            errs.append(f"{name}: {e}")
+            print(f"[usrisk] HY OAS {name} failed: {e}", file=sys.stderr)
     rows.sort(key=lambda x: x["date"])
     if not rows:
-        raise ValueError("HY OAS parsed 0 rows")
+        raise ValueError("HY OAS unavailable (" + " | ".join(errs) + "; 設定 FRED_API_KEY secret 可增穩定度)")
     rows = rows[-520:]  # 約 2 年日資料
     print(f"[usrisk] HY OAS {len(rows)} rows; latest {rows[-1]}")
     return {"source": "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2)",
