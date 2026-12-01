@@ -53,6 +53,19 @@ def _hyoas_from_csv(cosd):
     return rows
 
 
+def _hyoas_from_proxy(cosd):
+    # 經由本站 Cloudflare /api/fred 代理(其 env 已含 FRED 金鑰,host 與 graph CSV 不同、不受封鎖)
+    url = f"https://trading-strstegy.pages.dev/api/fred?series_id=BAMLH0A0HYM2&observation_start={cosd}"
+    data = _get(url, tries=2, timeout=30).json().get("observations", [])
+    rows = []
+    for o in data:
+        v = num(o.get("value"))
+        d = o.get("date", "")
+        if re.match(r"\d{4}-\d{2}-\d{2}", d) and v is not None:
+            rows.append({"date": d, "v": round(v, 2)})
+    return rows
+
+
 def _hyoas_from_api(cosd):
     # FRED 官方 API(需免費金鑰,較穩);host 與 graph CSV 不同
     key = os.environ.get("FRED_API_KEY", "").strip()
@@ -74,7 +87,7 @@ def _hyoas_from_api(cosd):
 def fetch_hyoas():
     cosd = (datetime.now(timezone.utc) - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
     rows, errs = [], []
-    for name, fn in (("csv", _hyoas_from_csv), ("api", _hyoas_from_api)):
+    for name, fn in (("csv", _hyoas_from_csv), ("proxy", _hyoas_from_proxy), ("api", _hyoas_from_api)):
         try:
             rows = fn(cosd)
             if rows:
