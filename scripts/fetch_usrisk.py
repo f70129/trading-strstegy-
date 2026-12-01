@@ -26,9 +26,21 @@ def num(x):
         return None
 
 
+def _get(url, tries=3, timeout=60):
+    last = None
+    for i in range(tries):
+        try:
+            r = requests.get(url, headers=UA, timeout=timeout)
+            r.raise_for_status()
+            return r
+        except Exception as e:
+            last = e
+            print(f"[usrisk] retry {i+1}/{tries} {url.split('?')[0]}: {e}", file=sys.stderr)
+    raise last
+
+
 def fetch_hyoas():
-    r = requests.get(FRED_CSV, headers=UA, timeout=45)
-    r.raise_for_status()
+    r = _get(FRED_CSV)
     rows = []
     for line in r.content.decode("utf-8", "replace").splitlines()[1:]:
         parts = line.split(",")
@@ -48,8 +60,7 @@ def fetch_hyoas():
 
 
 def fetch_naaim():
-    r = requests.get(NAAIM_TABLE, headers=UA, timeout=45)
-    r.raise_for_status()
+    r = _get(NAAIM_TABLE)
     html = r.content.decode("utf-8", "replace")
     rows = []
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
