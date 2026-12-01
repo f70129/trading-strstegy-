@@ -1,32 +1,39 @@
 #!/usr/bin/env python3
-"""最後一次:在 NAAIM 頁面原始 HTML 找圖表資料(Highcharts/Date.UTC/nested array/資料腳本)。"""
+"""探測 index.naaim.org embeddable 端點(number/table/chart)與其背後 API。"""
 import re
 import sys
 import requests
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dashboard-bot/1.0)", "Accept": "*/*"}
-html = requests.get("https://naaim.org/programs/naaim-exposure-index/", headers=UA, timeout=45).content.decode("utf-8", "replace")
-print(f"len={len(html)}", file=sys.stderr)
 
-for kw in ["Date.UTC", "highcharts", "Highcharts", "chartData", "wpdt", "amcharts", "canvasjs", "google.visualization", "plotly", "[["]:
-    i = html.find(kw)
-    print(f"  kw[{kw}] @ {i}" + (f" :: {html[i:i+140]!r}" if i >= 0 else ""), file=sys.stderr)
 
-# 腳本檔(可能含資料)
-for s in re.findall(r'<script[^>]+src=["\']([^"\']+)["\']', html):
-    if any(k in s.lower() for k in ("chart", "naaim", "expos", "data", "visual")):
-        print(f"  script_src={s}", file=sys.stderr)
+def show(label, url, n=400):
+    try:
+        r = requests.get(url, headers=UA, timeout=40)
+        t = r.content.decode("utf-8", "replace")
+        print(f"\n[{label}] {r.status_code} ct={r.headers.get('Content-Type','')[:40]} len={len(r.content)}", file=sys.stderr)
+        print(f"  head={t[:n]!r}", file=sys.stderr)
+        if len(t) > n:
+            print(f"  tail={t[-220:]!r}", file=sys.stderr)
+        return t
+    except Exception as e:
+        print(f"\n[{label}] ERR {e}", file=sys.stderr)
+        return ""
 
-# iframe / img 圖表
-for tag in re.findall(r'<(?:iframe|img)[^>]+(?:src)=["\']([^"\']+)["\']', html):
-    if any(k in tag.lower() for k in ("chart", "naaim", "expos", "graph")):
-        print(f"  media={tag}", file=sys.stderr)
 
-# 任何連續 >=200 字的數字/逗號/括號片段(含巢狀)
-for mobj in re.finditer(r'[\[\{][\d\.,\s\-\[\]]{200,}', html):
-    print(f"  bignum={mobj.group(0)[:220]!r}", file=sys.stderr)
-    break
+show("number", "https://index.naaim.org/embeddable/number")
+tbl = show("table", "https://index.naaim.org/embeddable/table", n=700)
+chart = show("chart", "https://index.naaim.org/embeddable/chart", n=500)
 
-# 近期讀數文字(頁面可能寫出最新值)
-for m in re.finditer(r'([\d]{1,3}(?:\.\d+)?)\s*%?[^\d]{0,30}(?:exposure|NAAIM|reading|reported)', html, re.I):
-    print(f"  textval={m.group(0)[:80]!r}", file=sys.stderr)
+# chart 頁常把資料放 JS;找資料腳本或 API
+for src in set(re.findall(r'(?:src|href)=["\']([^"\']+)["\']', (chart or "") + (tbl or ""))):
+    if any(k in src.lower() for k in ("api", "data", ".json", ".csv", "chart", "exposure")):
+        print(f"  asset={src}", file=sys.stderr)
+for mobj in re.finditer(r'[\[\{][\d\.,\s\-\[\]"T:Z]{200,}', (chart or "") + (tbl or "")):
+    print(f"  bignum={mobj.group(0)[:240]!r}", file=sys.stderr); break
+
+# 常見 API 猜測
+for u in ["https://index.naaim.org/api/exposure", "https://index.naaim.org/api/data",
+          "https://index.naaim.org/data.json", "https://index.naaim.org/embeddable/data",
+          "https://index.naaim.org/api/exposure-index", "https://index.naaim.org/exposure.json"]:
+    show("try", u, n=160)
