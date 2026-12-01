@@ -1,42 +1,41 @@
 #!/usr/bin/env python3
-"""探測 (1) FRED 公開 CSV(免金鑰)HY OAS (2) NAAIM 曝險指數來源。"""
+"""深入找 NAAIM 曝險資料來源:admin-ajax action / 內嵌圖表資料 / 上傳檔。"""
 import re
 import sys
 import requests
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dashboard-bot/1.0)", "Accept": "*/*"}
 
+r = requests.get("https://naaim.org/programs/naaim-exposure-index/", headers=UA, timeout=45)
+html = r.content.decode("utf-8", "replace")
+print(f"page len={len(html)}", file=sys.stderr)
 
-def show(label, url, n=320):
-    try:
-        r = requests.get(url, headers=UA, timeout=45)
-        txt = r.content.decode("utf-8", "replace")
-        print(f"\n[{label}] {r.status_code} ct={r.headers.get('Content-Type','')[:40]} len={len(r.content)}", file=sys.stderr)
-        print(f"  head={txt[:n]!r}", file=sys.stderr)
-        print(f"  tail={txt[-200:]!r}", file=sys.stderr)
-        return txt
-    except Exception as ex:
-        print(f"\n[{label}] ERR {ex}", file=sys.stderr)
-        return ""
+# admin-ajax actions / nonce
+for pat in [r'action["\']?\s*[:=]\s*["\']([a-z0-9_\-]+)', r'nonce["\']?\s*[:=]\s*["\']([a-zA-Z0-9]+)',
+            r'(admin-ajax\.php[^"\'\s]*)', r'(wp-content/uploads/[^"\'\s]+\.(?:csv|xlsx?|json|txt))',
+            r'(wp-json/[^"\'\s]+)']:
+    hits = re.findall(pat, html)
+    if hits:
+        print(f"  pat {pat[:30]} -> {list(dict.fromkeys(hits))[:8]}", file=sys.stderr)
 
+# 找內嵌長數列(圖表資料)
+for mobj in re.finditer(r'\[([\d\.\s,]{80,})\]', html):
+    seg = mobj.group(1)[:160]
+    print(f"  numarr={seg!r}", file=sys.stderr)
 
-# (1) FRED 公開 CSV(無金鑰)
-show("fred_hyoas_csv", "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2&cosd=2025-09-01")
-
-# (2) NAAIM 來源候選
-html = show("naaim_page", "https://naaim.org/programs/naaim-exposure-index/", n=500)
-# 頁面中找資料/下載連結
-if html:
-    for m in re.findall(r'https?://[^\s"\'<>]+\.(?:csv|xlsx?|json)', html)[:10]:
-        print(f"  naaim_link={m}", file=sys.stderr)
-    # 找 "NAAIM" 數字或 data 片段
-    i = html.lower().find("exposure")
+# 找含 exposure/chart/data 的 script 區段關鍵字
+for kw in ["highcharts", "chart", "exposure_index", "naaim", "visualizer", "wpDataTable", "series"]:
+    i = html.lower().find(kw)
     if i >= 0:
-        print(f"  naaim_snip={html[i:i+300]!r}", file=sys.stderr)
+        print(f"  kw[{kw}]@{i}: {html[i:i+120]!r}", file=sys.stderr)
 
+# visualizer / wpDataTables 外掛常見 REST
 for u in [
-    "https://naaim.org/wp-content/uploads/data/naaim-exposure-index.csv",
-    "https://naaim.org/wp-json/",
-    "https://naaim.org/wp-admin/admin-ajax.php?action=naaim_exposure",
+    "https://naaim.org/wp-json/wp/v2/pages?search=exposure",
+    "https://naaim.org/wp-admin/admin-ajax.php?action=get_data&chart=naaim",
 ]:
-    show("naaim_try", u, n=200)
+    try:
+        rr = requests.get(u, headers=UA, timeout=30)
+        print(f"  try {u} -> {rr.status_code} len={len(rr.content)} head={rr.text[:120]!r}", file=sys.stderr)
+    except Exception as e:
+        print(f"  try {u} ERR {e}", file=sys.stderr)
