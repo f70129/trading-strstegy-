@@ -278,6 +278,9 @@ footer b{color:var(--ink-2)}
     <label for="tokenInput">API Token</label>
     <input id="tokenInput" type="text" placeholder="貼上你的 FinMind Token" autocomplete="off">
     <div class="hint">僅儲存在此瀏覽器 localStorage，不會上傳。</div>
+    <label for="fredInput" style="margin-top:14px">FRED API Key（選填，顯示美股 HY 信用利差）</label>
+    <input id="fredInput" type="text" placeholder="貼上你的 FRED API Key" autocomplete="off">
+    <div class="hint">免費申請 fredaccount.stlouisfed.org/apikeys；僅存於此瀏覽器，供前端直取 HY OAS。</div>
     <div class="act">
       <button class="btn" onclick="closeSettings()">取消</button>
       <button class="btn pri" onclick="saveToken()">儲存並重新載入</button>
@@ -1503,7 +1506,25 @@ async function loadFINRA(){
 /* ---------- 美股槓桿/風險即時參考:HY OAS(日) + NAAIM(週),資料由 Action 寫入 usrisk.json ---------- */
 async function loadUSRISK(){
   if(USRISK_LOADING)return; USRISK_LOADING=true;
-  try{ const r=await fetch('usrisk.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&(j.hyoas||j.naaim))USRISK=j;} }catch(e){}
+  let obj={};
+  // NAAIM（週）與伺服器端若已寫入的 HY OAS 來自 usrisk.json
+  try{ const r=await fetch('usrisk.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&typeof j==='object')obj=j;} }catch(e){}
+  // HY OAS：若 usrisk.json 沒有(伺服器無金鑰),改用瀏覽器存的 FRED 金鑰前端直取
+  const hasOas=obj.hyoas&&obj.hyoas.data&&obj.hyoas.data.length;
+  if(!hasOas){
+    const key=(localStorage.getItem('fred_key')||'').trim();
+    if(key){
+      try{
+        const cosd=new Date(Date.now()-3*365*864e5).toISOString().slice(0,10);
+        const r=await fetch(`/api/fred?series_id=BAMLH0A0HYM2&key=${encodeURIComponent(key)}&observation_start=${cosd}`);
+        if(r.ok){ const j=await r.json(); const obs=(j&&j.observations)||[];
+          const data=obs.map(o=>({date:o.date,v:parseFloat(o.value)})).filter(x=>isFinite(x.v));
+          if(data.length)obj.hyoas={source:'ICE BofA US High Yield OAS (FRED,瀏覽器金鑰)',updated:new Date().toISOString().slice(0,10),data:data.slice(-520)};
+        }
+      }catch(e){}
+    }
+  }
+  if(obj.hyoas||obj.naaim)USRISK=obj;
   USRISK_LOADING=false; try{drawUSRISK();}catch(e){}
 }
 function drawUSRISK(){
@@ -1539,7 +1560,7 @@ function drawUSRISK(){
   }
   metaChip('usrMeta', oas.length&&(oas.at(-1).v-(oas.length>21?oas.at(-21).v:oas[0].v))>0?'down':'neu',
     `OAS ${oas.length?oas.at(-1).date.slice(5):'—'} · NAAIM ${naaim.length?naaim.at(-1).date.slice(5):'—'}`);
-  const oasHint = !oas.length ? '<span style="color:#d97706">(HY 利差待設定免費 FRED API 金鑰後顯示)</span> ' : '';
+  const oasHint = !oas.length ? '<span style="color:#d97706">(HY 利差:於右上角 ⚙ 設定貼上免費 FRED API Key 後即顯示)</span> ' : '';
   document.getElementById('usrNote').innerHTML=`${oasHint}替代 FINRA(月更、落後 1~2 個月)的即時槓桿/風險參考:<b>HY 信用利差</b>每日更新,利差擴大=信用緊縮、去槓桿壓力升高;<b>NAAIM</b>為主動經理人每週實際股票曝險(0~200%,>100=加槓桿做多、<0=淨放空),極高常為過熱、極低常為過度悲觀。<span style="color:var(--muted)"> ※ 參考指標,非投資建議。</span>`;
 }
 
@@ -1921,9 +1942,9 @@ function drawPCR(){
 }
 
 /* ---------- settings ---------- */
-function openSettings(){document.getElementById('tokenInput').value=localStorage.getItem('fm_token')||'';document.getElementById('settings').classList.add('on');}
+function openSettings(){document.getElementById('tokenInput').value=localStorage.getItem('fm_token')||'';const fe=document.getElementById('fredInput');if(fe)fe.value=localStorage.getItem('fred_key')||'';document.getElementById('settings').classList.add('on');}
 function closeSettings(){document.getElementById('settings').classList.remove('on');}
-function saveToken(){try{localStorage.setItem('fm_token',document.getElementById('tokenInput').value.trim());}catch(e){}closeSettings();loadAll();}
+function saveToken(){try{localStorage.setItem('fm_token',document.getElementById('tokenInput').value.trim());const fe=document.getElementById('fredInput');if(fe)localStorage.setItem('fred_key',fe.value.trim());}catch(e){}closeSettings();USRISK=null;loadAll();}
 
 /* ---------- boot ---------- */
 (function(){
