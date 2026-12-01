@@ -8,13 +8,13 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "usrisk.json")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; trading-strstegy/1.0)", "Accept": "*/*"}
-FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2"
+FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2"
 NAAIM_TABLE = "https://index.naaim.org/embeddable/table"
 
 
@@ -40,7 +40,9 @@ def _get(url, tries=3, timeout=60):
 
 
 def fetch_hyoas():
-    r = _get(FRED_CSV)
+    # 限定起始日,避免抓取 1996 起全歷史造成 FRED 逾時(graph CSV 無金鑰)
+    cosd = (datetime.now(timezone.utc) - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
+    r = _get(f"{FRED_CSV_BASE}&cosd={cosd}")
     rows = []
     for line in r.content.decode("utf-8", "replace").splitlines()[1:]:
         parts = line.split(",")
