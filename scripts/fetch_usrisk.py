@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """抓更即時的美股槓桿/風險替代指標,寫入 usrisk.json:
   - HY OAS: ICE BofA 美國高收益債信用利差(FRED 公開 CSV,免金鑰,每日)
-  - NAAIM : 主動型經理人股票曝險指數(index.naaim.org 表格,每週)
+  - COT   : CFTC E-MINI S&P 500 期貨 槓桿基金/資產經理人 淨部位(免金鑰,每週)
 部分來源失敗時保留既有資料,不整檔覆蓋。
+註:NAAIM 曝險指數自 2026/8 轉付費,免費資料停更,故改用 CFTC COT。
 """
 import json
 import os
@@ -15,7 +16,8 @@ import requests
 OUT = os.path.join(os.path.dirname(__file__), "..", "usrisk.json")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; trading-strstegy/1.0)", "Accept": "*/*"}
 FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2"
-NAAIM_TABLE = "https://index.naaim.org/embeddable/table"
+COT_URL = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"  # CFTC TFF 期貨
+COT_SP500_CODE = "13874A"  # E-MINI S&P 500 - CME
 
 
 def num(x):
@@ -26,11 +28,11 @@ def num(x):
         return None
 
 
-def _get(url, tries=3, timeout=60):
+def _get(url, tries=3, timeout=60, params=None):
     last = None
     for i in range(tries):
         try:
-            r = requests.get(url, headers=UA, timeout=timeout)
+            r = requests.get(url, headers=UA, timeout=timeout, params=params)
             r.raise_for_status()
             return r
         except Exception as e:
@@ -106,27 +108,33 @@ def fetch_hyoas():
             "data": rows}
 
 
-def fetch_naaim():
-    r = _get(NAAIM_TABLE)
-    html = r.content.decode("utf-8", "replace")
+def fetch_cot():
+    # CFTC TFF:E-MINI S&P 500 期貨 槓桿基金(hedge funds)/資產經理人 淨部位(每週)
+    r = _get(COT_URL, timeout=45, params={
+        "$where": f"cftc_contract_market_code='{COT_SP500_CODE}'",
+        "$order": "report_date_as_yyyy_mm_dd DESC",
+        "$limit": 220,
+    })
+    data = r.json()
     rows = []
-    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
-        cells = [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
-        if len(cells) < 2:
+    for d in data:
+        dt = (d.get("report_date_as_yyyy_mm_dd") or "")[:10]
+        oi = num(d.get("open_interest_all"))
+        ll, ls = num(d.get("lev_money_positions_long")), num(d.get("lev_money_positions_short"))
+        al, ash = num(d.get("asset_mgr_positions_long")), num(d.get("asset_mgr_positions_short"))
+        if not re.match(r"\d{4}-\d{2}-\d{2}", dt) or not oi or ll is None or ls is None:
             continue
-        m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", cells[0])  # MM/DD/YYYY
-        v = num(cells[1])
-        if not m or v is None:
-            continue
-        d = f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
-        rows.append({"date": d, "v": round(v, 2)})
+        lev_net = int(ll - ls)
+        am_net = int((al or 0) - (ash or 0))
+        rows.append({"date": dt, "levNet": lev_net, "amNet": am_net,
+                     "levPct": round(lev_net / oi * 100, 1), "amPct": round(am_net / oi * 100, 1),
+                     "oi": int(oi)})
     uniq = {x["date"]: x for x in rows}
-    rows = sorted(uniq.values(), key=lambda x: x["date"])
+    rows = sorted(uniq.values(), key=lambda x: x["date"])[-160:]  # 約 3 年週資料
     if not rows:
-        raise ValueError("NAAIM parsed 0 rows")
-    rows = rows[-156:]  # 約 3 年週資料
-    print(f"[usrisk] NAAIM {len(rows)} rows; latest {rows[-1]}")
-    return {"source": "NAAIM Exposure Index (index.naaim.org)",
+        raise ValueError("COT parsed 0 rows")
+    print(f"[usrisk] COT {len(rows)} rows; latest {rows[-1]}")
+    return {"source": "CFTC TFF E-MINI S&P 500 期貨(publicreporting.cftc.gov)",
             "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "data": rows}
 
@@ -139,7 +147,7 @@ def main():
         payload = {}
 
     ok = 0
-    for key, fn in (("hyoas", fetch_hyoas), ("naaim", fetch_naaim)):
+    for key, fn in (("hyoas", fetch_hyoas), ("cot", fetch_cot)):
         try:
             payload[key] = fn()
             ok += 1
@@ -149,12 +157,13 @@ def main():
     if ok == 0:
         print("[usrisk] both sources failed; leaving file untouched", file=sys.stderr)
         sys.exit(1)
+    payload.pop("naaim", None)  # NAAIM 轉付費,移除舊欄位
 
     payload["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print(f"[usrisk] wrote (hyoas={'hyoas' in payload}, naaim={'naaim' in payload})")
+    print(f"[usrisk] wrote (hyoas={'hyoas' in payload}, cot={'cot' in payload})")
 
 
 if __name__ == "__main__":

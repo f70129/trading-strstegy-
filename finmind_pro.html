@@ -545,19 +545,19 @@ footer b{color:var(--ink-2)}
       </div>
     </section>
 
-    <!-- 美股槓桿/風險即時參考:HY 信用利差(日) + NAAIM 經理人曝險(週) -->
+    <!-- 美股槓桿/風險即時參考:HY 信用利差(日) + CFTC COT S&P500 期貨部位(週) -->
     <section class="card col-12" id="usriskCard">
-      <div class="hd"><span class="t">美股槓桿/風險即時參考</span><span class="s">HY 信用利差(每日) · NAAIM 經理人曝險(每週)—比 FINRA 月更即時</span><div class="meta" id="usrMeta"></div></div>
+      <div class="hd"><span class="t">美股槓桿/風險即時參考</span><span class="s">HY 信用利差(每日) · CFTC S&P500 期貨部位(每週)—比 FINRA 月更即時</span><div class="meta" id="usrMeta"></div></div>
       <div class="body">
         <div class="finra-stats">
           <div class="ftile"><span class="lb">高收益債利差 HY OAS</span><span class="vv" id="usrOas">—</span><span class="sub" id="usrOasSub">—</span></div>
           <div class="ftile"><span class="lb">利差 20日變化</span><span class="vv" id="usrOasChg">—</span><span class="sub">升=信用緊縮/去槓桿</span></div>
-          <div class="ftile"><span class="lb">NAAIM 經理人曝險</span><span class="vv" id="usrNaaim">—</span><span class="sub" id="usrNaaimSub">—</span></div>
-          <div class="ftile"><span class="lb">曝險狀態</span><span class="vv" id="usrNaaimState">—</span><span class="sub">0~200%,>100=加槓桿</span></div>
+          <div class="ftile"><span class="lb">槓桿基金淨部位(S&P500)</span><span class="vv" id="usrCotLev">—</span><span class="sub" id="usrCotLevSub">避險基金 · 淨空=偏空</span></div>
+          <div class="ftile"><span class="lb">資產經理人淨部位</span><span class="vv" id="usrCotAm">—</span><span class="sub" id="usrCotAmSub">機構 · 結構性偏多</span></div>
         </div>
         <div class="finra-charts">
           <div><div class="mini-title">HY 信用利差 OAS（%,越高越緊縮）</div><div id="chart-usr-oas" class="echart" style="height:200px"></div></div>
-          <div><div class="mini-title">NAAIM 經理人曝險（%,週）</div><div id="chart-usr-naaim" class="echart" style="height:200px"></div></div>
+          <div><div class="mini-title">槓桿基金淨部位（占未平倉%,週）</div><div id="chart-usr-cot" class="echart" style="height:200px"></div></div>
         </div>
         <div class="mg-note" id="usrNote"></div>
       </div>
@@ -898,7 +898,7 @@ async function loadAll(){
   if(!AAII)loadAAII(); // AAII 美股情緒（每週），與個股無關，載入一次即快取
   if(!MKT)loadMarketMargin(); // 大盤融資維持率 + 整體市場融資融券，與個股無關，載入一次即快取
   if(!FINRA)loadFINRA(); // 美國 FINRA 月度融資餘額，與個股無關，載入一次即快取
-  if(!USRISK)loadUSRISK(); // 美股即時槓桿/風險替代(HY利差日 + NAAIM週)，載入一次即快取
+  if(!USRISK)loadUSRISK(); // 美股即時槓桿/風險替代(HY利差日 + CFTC COT週)，載入一次即快取
   if(!PCC)loadPCC(); // CBOE 股票 Put/Call 比率（每日），與個股無關，載入一次即快取
   if(!OTC)loadOTC(); // 櫃買指數 × 融資減碼 追蹤，與個股無關，載入一次即快取
   if(!PCR)loadPCR(); // 台指選擇權 P/C 未平倉比回測，與個股無關，載入一次即快取
@@ -1503,11 +1503,11 @@ async function loadFINRA(){
   try{ const r=await fetch('finra.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&Array.isArray(j.data))FINRA=j;} }catch(e){}
   drawFINRA(); try{drawRiskOverview();}catch(e){}
 }
-/* ---------- 美股槓桿/風險即時參考:HY OAS(日) + NAAIM(週),資料由 Action 寫入 usrisk.json ---------- */
+/* ---------- 美股槓桿/風險即時參考:HY OAS(日) + CFTC COT(週),資料由 Action 寫入 usrisk.json ---------- */
 async function loadUSRISK(){
   if(USRISK_LOADING)return; USRISK_LOADING=true;
   let obj={};
-  // NAAIM（週）與伺服器端若已寫入的 HY OAS 來自 usrisk.json
+  // CFTC COT（週）與伺服器端若已寫入的 HY OAS 來自 usrisk.json
   try{ const r=await fetch('usrisk.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&typeof j==='object')obj=j;} }catch(e){}
   // HY OAS：若 usrisk.json 沒有(伺服器無金鑰),改用瀏覽器存的 FRED 金鑰前端直取
   const hasOas=obj.hyoas&&obj.hyoas.data&&obj.hyoas.data.length;
@@ -1524,14 +1524,14 @@ async function loadUSRISK(){
       }catch(e){}
     }
   }
-  if(obj.hyoas||obj.naaim)USRISK=obj;
+  if(obj.hyoas||obj.cot)USRISK=obj;
   USRISK_LOADING=false; try{drawUSRISK();}catch(e){}
 }
 function drawUSRISK(){
   const card=document.getElementById('usriskCard'); if(!card)return; const p=pal();
   const oas=(USRISK&&USRISK.hyoas&&USRISK.hyoas.data)||[];
-  const naaim=(USRISK&&USRISK.naaim&&USRISK.naaim.data)||[];
-  if(!oas.length&&!naaim.length){ metaChip('usrMeta','neu','等待 Action'); document.getElementById('usrNote').textContent='HY 信用利差與 NAAIM 曝險由每日 GitHub Action 寫入 usrisk.json;首次執行後顯示。'; return; }
+  const cot=(USRISK&&USRISK.cot&&USRISK.cot.data)||[];
+  if(!oas.length&&!cot.length){ metaChip('usrMeta','neu','等待 Action'); document.getElementById('usrNote').textContent='HY 信用利差與 CFTC 期貨部位由每日 GitHub Action 寫入 usrisk.json;首次執行後顯示。'; return; }
   const UP='#dc2626', DN='#16a34a';
   const lineOpt=(d,color,ml)=>({animation:false,
     tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},valueFormatter:v=>v==null?'—':(+v).toFixed(2)},
@@ -1547,21 +1547,20 @@ function drawUSRISK(){
     const ce=document.getElementById('usrOasChg'); ce.textContent=(chg>=0?'+':'')+chg.toFixed(2); ce.style.color=chg>0?UP:(chg<0?DN:'');
     const c=mk('chart-usr-oas'); if(c)c.setOption(lineOpt(oas.slice(-260),'#f59e0b',null),true);
   }
-  // NAAIM（每週）
-  if(naaim.length){
-    const last=naaim.at(-1), v=last.v;
-    document.getElementById('usrNaaim').textContent=v.toFixed(1);
-    document.getElementById('usrNaaimSub').textContent=last.date+'（週）';
-    let st,stc;
-    if(v>=100){st='加槓桿做多';stc=UP;} else if(v>=70){st='偏多';stc=UP;} else if(v>=30){st='中性';stc=p.warn;} else if(v>=0){st='保守/偏空';stc=DN;} else {st='淨放空';stc=DN;}
-    const se=document.getElementById('usrNaaimState'); se.textContent=st; se.style.color=stc;
-    const ml=[{yAxis:100,lineStyle:{color:p.muted,type:'dashed',width:1},label:{formatter:'100',color:p.muted,fontSize:9,position:'insideEndTop'}},{yAxis:0,lineStyle:{color:p.muted,type:'dashed',width:1},label:{formatter:'0',color:p.muted,fontSize:9}}];
-    const c=mk('chart-usr-naaim'); if(c)c.setOption(lineOpt(naaim.slice(-104),'#38bdf8',ml),true);
+  // CFTC COT（每週,E-MINI S&P 500 期貨;紅=淨多/risk-on,綠=淨空/避險）
+  if(cot.length){
+    const last=cot.at(-1);
+    const le=document.getElementById('usrCotLev'); le.textContent=(last.levNet>=0?'+':'')+fmtInt(last.levNet); le.style.color=last.levNet>=0?UP:DN;
+    document.getElementById('usrCotLevSub').textContent=`${last.levPct>=0?'+':''}${last.levPct}% OI · ${last.date}`;
+    const ae=document.getElementById('usrCotAm'); ae.textContent=(last.amNet>=0?'+':'')+fmtInt(last.amNet); ae.style.color=last.amNet>=0?UP:DN;
+    document.getElementById('usrCotAmSub').textContent=`${last.amPct>=0?'+':''}${last.amPct}% OI · 機構`;
+    const ml=[{yAxis:0,lineStyle:{color:p.muted,type:'dashed',width:1},label:{formatter:'0',color:p.muted,fontSize:9}}];
+    const c=mk('chart-usr-cot'); if(c)c.setOption(lineOpt(cot.slice(-104).map(x=>({date:x.date,v:x.levPct})),'#38bdf8',ml),true);
   }
   metaChip('usrMeta', oas.length&&(oas.at(-1).v-(oas.length>21?oas.at(-21).v:oas[0].v))>0?'down':'neu',
-    `OAS ${oas.length?oas.at(-1).date.slice(5):'—'} · NAAIM ${naaim.length?naaim.at(-1).date.slice(5):'—'}`);
+    `OAS ${oas.length?oas.at(-1).date.slice(5):'—'} · COT ${cot.length?cot.at(-1).date.slice(5):'—'}`);
   const oasHint = !oas.length ? '<span style="color:#d97706">(HY 利差:於右上角 ⚙ 設定貼上免費 FRED API Key 後即顯示)</span> ' : '';
-  document.getElementById('usrNote').innerHTML=`${oasHint}替代 FINRA(月更、落後 1~2 個月)的即時槓桿/風險參考:<b>HY 信用利差</b>每日更新,利差擴大=信用緊縮、去槓桿壓力升高;<b>NAAIM</b>為主動經理人每週實際股票曝險(0~200%,>100=加槓桿做多、<0=淨放空),極高常為過熱、極低常為過度悲觀。<span style="color:var(--muted)"> ※ 參考指標,非投資建議。</span>`;
+  document.getElementById('usrNote').innerHTML=`${oasHint}替代 FINRA(月更、落後 1~2 個月)的即時槓桿/風險參考:<b>HY 信用利差</b>每日更新,利差擴大=信用緊縮/去槓桿壓力升高;<b>CFTC 持倉報告</b>每週公布 S&P500 期貨部位——<b>槓桿基金(避險基金)</b>淨多=加槓桿偏多(risk-on)、淨空=避險/偏空;<b>資產經理人</b>(機構)多為結構性淨多,其淨部位縮減為減碼訊號。<span style="color:var(--muted)"> ※ NAAIM 已於 2026/8 轉付費故改用免費的 CFTC COT;參考指標,非投資建議。</span>`;
 }
 
 function drawFINRA(){
