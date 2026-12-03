@@ -1,20 +1,8 @@
 {
   "source": "AAII Investor Sentiment Survey (https://www.aaii.com/sentimentsurvey)",
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "count": 104,
   "data": [
-    {
-      "week": "2024-11-28",
-      "bull": 37.1,
-      "neutral": 24.3,
-      "bear": 38.6
-    },
-    {
-      "week": "2024-12-05",
-      "bull": 48.3,
-      "neutral": 21.0,
-      "bear": 30.7
-    },
     {
       "week": "2024-12-12",
       "bull": 43.3,
@@ -626,6 +614,18 @@
       "bull": 33.3,
       "neutral": 24.4,
       "bear": 42.2
+    },
+    {
+      "week": "2026-11-26",
+      "bull": 37.1,
+      "neutral": 17.5,
+      "bear": 45.4
+    },
+    {
+      "week": "2026-12-03",
+      "bull": 42.7,
+      "neutral": 22.6,
+      "bear": 34.7
     }
   ]
 }
