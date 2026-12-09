@@ -1,14 +1,10 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "note": "populated by .github/workflows/usrisk.yml on first run",
   "hyoas": {
     "source": "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2)",
-    "updated": "2026-12-08",
+    "updated": "2026-12-09",
     "data": [
-      {
-        "date": "2024-12-10",
-        "v": 2.67
-      },
       {
         "date": "2024-12-11",
         "v": 2.64
@@ -2084,12 +2080,16 @@
       {
         "date": "2026-12-04",
         "v": 3.55
+      },
+      {
+        "date": "2026-12-07",
+        "v": 3.63
       }
     ]
   },
   "cot": {
     "source": "CFTC TFF E-MINI S&P 500 期貨(publicreporting.cftc.gov)",
-    "updated": "2026-12-08",
+    "updated": "2026-12-09",
     "data": [
       {
         "date": "2023-11-14",
