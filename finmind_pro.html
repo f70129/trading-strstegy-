@@ -380,7 +380,7 @@ footer b{color:var(--ink-2)}
 
     <!-- 大盤環境 (VIXTWN / TAIEX / USD-TWD 三堆疊) -->
     <section class="card col-8">
-      <div class="hd"><span class="t">大盤環境</span><span class="s">VIXTWN · 加權指數 · 台美匯率（各自刻度、共用時間軸）</span><div class="meta" id="macroMeta"></div></div>
+      <div class="hd"><span class="t">大盤環境</span><span class="s">VIXTWN · 加權指數 · 台美匯率</span><div class="meta"><span id="macroModeBtns"><button class="rbtn on" onclick="setMacroMode('stack',this)">各自刻度</button><button class="rbtn" onclick="setMacroMode('align',this)">波型對齊</button></span><span id="macroMeta"></span></div></div>
       <div class="body"><div id="chart-macro" class="echart" style="height:300px"></div></div>
     </section>
 
@@ -995,6 +995,9 @@ function renderMACD(){
 }
 /* ---------- 大盤環境：VIXTWN / 加權指數 / 台美匯率（三堆疊，各自刻度）---------- */
 let MACRO=null, MACRO_LOADING=false, AAII=null, MKT=null, MKT_LOADING=false, FINRA=null, PCC=null, mktRows=20, OTC=null, OTC_LOADING=false;
+let macroMode='stack';
+function setMacroMode(m,el){ macroMode=m; document.querySelectorAll('#macroModeBtns .rbtn').forEach(b=>b.classList.remove('on')); if(el)el.classList.add('on'); try{drawMacro();}catch(e){} }
+function zscore(arr){ const v=arr.filter(x=>x!=null&&isFinite(x)); if(v.length<2)return arr.map(()=>null); const m=v.reduce((a,b)=>a+b,0)/v.length; const sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1; return arr.map(x=>(x==null||!isFinite(x))?null:(x-m)/sd); }
 let USRISK=null, USRISK_LOADING=false;
 let BREADTH=null, BREADTH_LOADING=false;
 async function yGet(sym,range){
@@ -1088,6 +1091,24 @@ function drawMacro(){
     {name:'加權指數',data:sT,color:p.accent,fmt:v=>Math.round(v).toLocaleString('en-US'),isIdx:true},
     {name:'台美匯率',data:sX,color:'#a78bfa',fmt:v=>v.toFixed(3),isIdx:false}
   ];
+  if(macroMode==='align'){
+    // 波型/振幅對齊:各自標準化(z-score)後疊在同一刻度,比較走勢形狀與相對振幅
+    const series=rows.map((r,idx)=>{ const z=zscore(r.data); const has=r.data.some(v=>v!=null);
+      return {name:r.name,type:'line',data:z,showSymbol:false,connectNulls:true,
+        lineStyle:{width:1.6,color:r.color},
+        endLabel:{show:has,color:r.color,fontSize:10,fontWeight:600,formatter:()=>{const last=r.data.filter(v=>v!=null).at(-1);return last==null?'':r.fmt(last);}},
+        markLine:idx===0?{symbol:'none',silent:true,data:[{yAxis:0,lineStyle:{color:p.muted,type:'dashed',width:1}}]}:undefined}; });
+    c.setOption({animation:false,
+      legend:{data:rows.map(r=>r.name),textStyle:{color:p.muted,fontSize:10},top:0,itemWidth:12,itemHeight:8,itemGap:14},
+      tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},
+        formatter:ps=>{ const i=ps[0].dataIndex; let s=dates[i]+'<br/>'; rows.forEach(r=>{const v=r.data[i]; s+=`<span style="color:${r.color}">●</span> ${r.name}: <b>${v==null?'—':r.fmt(v)}</b><br/>`;}); return s; }},
+      axisPointer:{label:{backgroundColor:p.muted}},
+      grid:{left:46,right:74,top:28,bottom:26},
+      xAxis:{type:'category',data:dates,boundaryGap:false,axisLabel:{color:p.muted,fontSize:9},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
+      yAxis:{type:'value',scale:true,name:'標準化 σ',nameTextStyle:{color:p.muted,fontSize:9},splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:9},axisLine:{show:false},axisTick:{show:false}},
+      series},true);
+    return;
+  }
   const tops=['7%','40%','73%'], H='21%';
   const grids=[],xAxes=[],yAxes=[],series=[];
   rows.forEach((r,i)=>{
