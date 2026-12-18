@@ -15,7 +15,6 @@ import requests
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "usrisk.json")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; trading-strstegy/1.0)", "Accept": "*/*"}
-FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2"
 COT_URL = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"  # CFTC TFF 期貨
 COT_SP500_CODE = "13874A"  # E-MINI S&P 500 - CME
 
@@ -41,71 +40,69 @@ def _get(url, tries=3, timeout=60, params=None):
     raise last
 
 
-def _hyoas_from_csv(cosd):
+def _fred_csv(series_id, cosd):
     # 無金鑰 graph CSV;限定起始日避免抓全歷史
-    r = _get(f"{FRED_CSV_BASE}&cosd={cosd}", tries=2, timeout=30)
-    rows = []
+    r = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={cosd}", tries=2, timeout=30)
+    out = []
     for line in r.content.decode("utf-8", "replace").splitlines()[1:]:
         parts = line.split(",")
         if len(parts) < 2:
             continue
         d, v = parts[0].strip(), num(parts[1])
         if re.match(r"\d{4}-\d{2}-\d{2}", d) and v is not None:
-            rows.append({"date": d, "v": round(v, 2)})
-    return rows
+            out.append((d, v))
+    return out
 
 
-def _hyoas_from_proxy(cosd):
-    # 經由本站 Cloudflare /api/fred 代理(其 env 已含 FRED 金鑰,host 與 graph CSV 不同、不受封鎖)
-    url = f"https://trading-strstegy.pages.dev/api/fred?series_id=BAMLH0A0HYM2&observation_start={cosd}"
+def _fred_proxy(series_id, cosd):
+    # 經由本站 Cloudflare /api/fred 代理(env 已含金鑰,host 與 graph CSV 不同、不受封鎖)
+    url = f"https://trading-strstegy.pages.dev/api/fred?series_id={series_id}&observation_start={cosd}"
     data = _get(url, tries=2, timeout=30).json().get("observations", [])
-    rows = []
-    for o in data:
-        v = num(o.get("value"))
-        d = o.get("date", "")
-        if re.match(r"\d{4}-\d{2}-\d{2}", d) and v is not None:
-            rows.append({"date": d, "v": round(v, 2)})
-    return rows
+    return [(o.get("date", ""), num(o.get("value"))) for o in data
+            if re.match(r"\d{4}-\d{2}-\d{2}", o.get("date", "")) and num(o.get("value")) is not None]
 
 
-def _hyoas_from_api(cosd):
-    # FRED 官方 API(需免費金鑰,較穩);host 與 graph CSV 不同
+def _fred_api(series_id, cosd):
     key = os.environ.get("FRED_API_KEY", "").strip()
     if not key:
         return []
     url = ("https://api.stlouisfed.org/fred/series/observations"
-           f"?series_id=BAMLH0A0HYM2&api_key={key}&file_type=json"
-           f"&observation_start={cosd}&sort_order=asc")
+           f"?series_id={series_id}&api_key={key}&file_type=json&observation_start={cosd}&sort_order=asc")
     data = _get(url, tries=2, timeout=30).json().get("observations", [])
-    rows = []
-    for o in data:
-        v = num(o.get("value"))
-        d = o.get("date", "")
-        if re.match(r"\d{4}-\d{2}-\d{2}", d) and v is not None:
-            rows.append({"date": d, "v": round(v, 2)})
-    return rows
+    return [(o.get("date", ""), num(o.get("value"))) for o in data
+            if re.match(r"\d{4}-\d{2}-\d{2}", o.get("date", "")) and num(o.get("value")) is not None]
 
 
-def fetch_hyoas():
-    cosd = (datetime.now(timezone.utc) - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
-    rows, errs = [], []
-    for name, fn in (("csv", _hyoas_from_csv), ("proxy", _hyoas_from_proxy), ("api", _hyoas_from_api)):
+def fetch_fred(series_id, source, decimals=2, keep=520, years=3):
+    cosd = (datetime.now(timezone.utc) - timedelta(days=365 * years)).strftime("%Y-%m-%d")
+    pairs, errs = [], []
+    for name, fn in (("csv", _fred_csv), ("proxy", _fred_proxy), ("api", _fred_api)):
         try:
-            rows = fn(cosd)
-            if rows:
-                print(f"[usrisk] HY OAS via {name}", file=sys.stderr)
+            pairs = fn(series_id, cosd)
+            if pairs:
+                print(f"[usrisk] {series_id} via {name}", file=sys.stderr)
                 break
         except Exception as e:
             errs.append(f"{name}: {e}")
-            print(f"[usrisk] HY OAS {name} failed: {e}", file=sys.stderr)
-    rows.sort(key=lambda x: x["date"])
-    if not rows:
-        raise ValueError("HY OAS unavailable (" + " | ".join(errs) + "; 設定 FRED_API_KEY secret 可增穩定度)")
-    rows = rows[-520:]  # 約 2 年日資料
-    print(f"[usrisk] HY OAS {len(rows)} rows; latest {rows[-1]}")
-    return {"source": "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2)",
-            "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-            "data": rows}
+            print(f"[usrisk] {series_id} {name} failed: {e}", file=sys.stderr)
+    pairs.sort(key=lambda x: x[0])
+    if not pairs:
+        raise ValueError(f"{series_id} unavailable ({' | '.join(errs)}; 需 FRED_API_KEY)")
+    rows = [{"date": d, "v": round(v, decimals)} for d, v in pairs][-keep:]
+    print(f"[usrisk] {series_id} {len(rows)} rows; latest {rows[-1]}")
+    return {"source": source, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "data": rows}
+
+
+def fetch_hyoas():
+    return fetch_fred("BAMLH0A0HYM2", "ICE BofA US HY OAS (FRED)")
+
+
+def fetch_ust10y():
+    return fetch_fred("DGS10", "US 10Y Treasury Yield (FRED DGS10)")
+
+
+def fetch_curve():
+    return fetch_fred("T10Y2Y", "US 10Y-2Y Treasury Spread (FRED T10Y2Y)")
 
 
 def fetch_cot():
@@ -147,7 +144,7 @@ def main():
         payload = {}
 
     ok = 0
-    for key, fn in (("hyoas", fetch_hyoas), ("cot", fetch_cot)):
+    for key, fn in (("hyoas", fetch_hyoas), ("ust10y", fetch_ust10y), ("curve", fetch_curve), ("cot", fetch_cot)):
         try:
             payload[key] = fn()
             ok += 1
@@ -163,7 +160,7 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print(f"[usrisk] wrote (hyoas={'hyoas' in payload}, cot={'cot' in payload})")
+    print(f"[usrisk] wrote keys: {[k for k in payload if k not in ('updated','note')]}")
 
 
 if __name__ == "__main__":
