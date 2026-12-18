@@ -581,7 +581,7 @@ footer b{color:var(--ink-2)}
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
           <div style="flex:1 1 340px;min-width:280px;overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
           <div style="flex:1 1 440px;min-width:280px">
-            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，虛線＝50 榮枯線）</div>
+            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，斜線＝趨勢線，虛線＝50 榮枯線）</div>
             <div id="pmiCharts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div>
           </div>
         </div>
@@ -1691,8 +1691,15 @@ function drawPMI(){
         <div style="font-size:11px;font-weight:700;margin-bottom:2px">${s.name}</div>
         <div id="chart-pmi-${s.key}" class="echart" style="height:92px"></div></div>`).join('');
     }
+    const linReg=arr=>{ const pts=arr.map((v,i)=>[i,v]).filter(x=>x[1]!=null);
+      if(pts.length<2)return arr.map(()=>null);
+      const n=pts.length, sx=pts.reduce((a,x)=>a+x[0],0), sy=pts.reduce((a,x)=>a+x[1],0),
+        sxx=pts.reduce((a,x)=>a+x[0]*x[0],0), sxy=pts.reduce((a,x)=>a+x[0]*x[1],0);
+      const den=(n*sxx-sx*sx)||1, b=(n*sxy-sx*sy)/den, a=(sy-b*sx)/n;
+      return arr.map((v,i)=>+(a+b*i).toFixed(2)); };
     d.series.forEach(s=>{
       const vals=s.vals.slice(-NB);
+      const reg=linReg(vals), up=reg[reg.length-1]>=reg[0];
       const fin=vals.filter(v=>v!=null);
       const lo=Math.floor(Math.min(50,...(fin.length?fin:[50]))-2), hi=Math.ceil(Math.max(50,...(fin.length?fin:[50]))+2);
       const c=mk('chart-pmi-'+s.key); if(!c)return;
@@ -1702,7 +1709,8 @@ function drawPMI(){
         xAxis:{type:'category',data:bm.map(mlabel),axisLabel:{color:p.muted,fontSize:8,interval:NB>7?1:0},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
         yAxis:{type:'value',min:lo,max:hi,splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:8},axisLine:{show:false},axisTick:{show:false}},
         series:[{type:'bar',data:vals.map(v=>({value:v,itemStyle:{color:v==null?p.muted:(v>=50?'#16a34a':'#dc2626')}})),barWidth:'62%',barCategoryGap:'20%',
-          markLine:{symbol:'none',silent:true,data:[{yAxis:50}],lineStyle:{color:p.muted,type:'dashed',width:1},label:{show:false}}}]},true);
+          markLine:{symbol:'none',silent:true,data:[{yAxis:50}],lineStyle:{color:p.muted,type:'dashed',width:1},label:{show:false}}},
+          {name:'趨勢',type:'line',data:reg,showSymbol:false,smooth:false,z:3,lineStyle:{width:1.8,color:up?'#6366f1':'#f59e0b'},tooltip:{show:false}}]},true);
     });
   }
   // 研判
