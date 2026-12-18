@@ -1,0 +1,33 @@
+name: Update Taiwan CIER Manufacturing PMI (製造業PMI 細項)
+
+on:
+  schedule:
+    # 中經院每月 1 號公布;每天 15:00 UTC 檢查一次,有變動才提交
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet requests openpyxl
+      - name: Fetch CIER PMI
+        run: python scripts/fetch_pmi.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add pmi.json
+          if git diff --staged --quiet; then
+            echo "No change in PMI data."
+          else
+            git commit -m "chore: update Taiwan CIER manufacturing PMI data"
+            git push
+          fi

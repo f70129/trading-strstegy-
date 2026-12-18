@@ -574,9 +574,18 @@ footer b{color:var(--ink-2)}
       </div>
     </section>
 
-    <!-- 台灣經濟轉折追蹤：國發會景氣對策信號 -->
+    <!-- 台灣經濟轉折追蹤：中經院製造業 PMI 細項 -->
+    <section class="card col-12" id="pmiCard">
+      <div class="hd"><span class="t">台灣經濟轉折追蹤 · 製造業 PMI</span><span class="s">中經院 製造業採購經理人指數細項（月）· &gt;50 擴張 / &lt;50 緊縮</span><div class="meta" id="pmiMeta"></div></div>
+      <div class="body">
+        <div style="overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
+        <div class="mg-note" id="pmiNote"></div>
+      </div>
+    </section>
+
+    <!-- 台灣景氣對策信號：國發會景氣燈號 -->
     <section class="card col-12" id="ndcCard">
-      <div class="hd"><span class="t">台灣經濟轉折追蹤 · 景氣對策信號</span><span class="s">國發會 景氣燈號 + 領先/同時指標（近 1 年，月）</span><div class="meta" id="ndcMeta"></div></div>
+      <div class="hd"><span class="t">台灣景氣對策信號（國發會）</span><span class="s">景氣燈號 + 領先/同時指標（近 1 年，月）</span><div class="meta" id="ndcMeta"></div></div>
       <div class="body">
         <div class="finra-stats">
           <div class="ftile"><span class="lb">最新景氣燈號</span><span class="vv" id="ndcLight">—</span><span class="sub" id="ndcLightSub">—</span></div>
@@ -930,6 +939,7 @@ async function loadAll(){
   if(!MKT)loadMarketMargin(); // 大盤融資維持率 + 整體市場融資融券，與個股無關，載入一次即快取
   if(!FINRA)loadFINRA(); // 美國 FINRA 月度融資餘額，與個股無關，載入一次即快取
   if(!USRISK)loadUSRISK(); // 美股即時槓桿/風險替代(HY利差日 + CFTC COT週) + 五大景氣循環，載入一次即快取
+  if(!PMI_DATA)loadPMI(); // 台灣製造業 PMI 細項(中經院)，與個股無關，載入一次即快取
   if(!NDC)loadNDC(); // 台灣景氣對策信號(國發會)，與個股無關，載入一次即快取
   if(!PCC)loadPCC(); // CBOE 股票 Put/Call 比率（每日），與個股無關，載入一次即快取
   if(!OTC)loadOTC(); // 櫃買指數 × 融資減碼 追蹤，與個股無關，載入一次即快取
@@ -969,7 +979,7 @@ function updateHeader(id,name){
 /* ---------- render orchestrator ---------- */
 function renderAll(){
   if(!PRICE.length)return;
-  [renderMain,renderMACD,renderInst,renderMargin,renderScore,renderLevels,renderSignals,drawMacro,drawHolders,drawAAII,renderStockMargin,drawMarketMargin,drawFINRA,drawUSRISK,drawCycles,drawNDC,drawPCC,drawPCR,drawOTC,drawBreadth,drawRiskOverview,renderAdvice]
+  [renderMain,renderMACD,renderInst,renderMargin,renderScore,renderLevels,renderSignals,drawMacro,drawHolders,drawAAII,renderStockMargin,drawMarketMargin,drawFINRA,drawUSRISK,drawCycles,drawPMI,drawNDC,drawPCC,drawPCR,drawOTC,drawBreadth,drawRiskOverview,renderAdvice]
     .forEach(fn=>{try{fn();}catch(e){console.error(fn.name,e);}});
   requestAnimationFrame(()=>Object.values(charts).forEach(c=>c&&c.resize()));
 }
@@ -1032,6 +1042,7 @@ function setMacroMode(m,el){ macroMode=m; document.querySelectorAll('#macroModeB
 function zscore(arr){ const v=arr.filter(x=>x!=null&&isFinite(x)); if(v.length<2)return arr.map(()=>null); const m=v.reduce((a,b)=>a+b,0)/v.length; const sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1; return arr.map(x=>(x==null||!isFinite(x))?null:(x-m)/sd); }
 let USRISK=null, USRISK_LOADING=false;
 let NDC=null;
+let PMI_DATA=null;
 let BREADTH=null, BREADTH_LOADING=false;
 async function yGet(sym,range){
   try{
@@ -1662,6 +1673,41 @@ function drawCycles(){
   }).join('');
   metaChip('cyclesMeta','neu',`${items.length} 循環 · ${cyc.updated||''}`);
   note.innerHTML=`<b>模型估計</b>:以各週期代表性 FRED 指標的<b>相對位階(z 分數)</b>×<b>近期斜率</b>定位四象限(谷底回升→擴張→見頂趨緩→下行探底);康波長波為定性判讀。<span style="color:var(--muted)"> ※ ${cyc.note||''};位置為相對估計,非精確定點,僅供總體研判參考,非投資建議。</span>`;
+}
+
+/* ---------- 台灣經濟轉折:中經院製造業 PMI 細項,資料由 Action 寫入 pmi.json ---------- */
+async function loadPMI(){
+  try{ const r=await fetch('pmi.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&j.series&&j.months)PMI_DATA=j;} }catch(e){}
+  try{drawPMI();}catch(e){}
+}
+function drawPMI(){
+  const card=document.getElementById('pmiCard'); if(!card)return; const p=pal();
+  const d=PMI_DATA, t=document.getElementById('pmiTable'), note=document.getElementById('pmiNote');
+  if(!d||!d.series||!d.months){ metaChip('pmiMeta','neu','等待 Action'); if(t)t.innerHTML=''; if(note)note.textContent='台灣製造業 PMI 細項由每月 GitHub Action 自中經院寫入 pmi.json;首次執行後顯示。'; return; }
+  const N=6, months=d.months.slice(-N);
+  const mlabel=m=>{ const mm=m.split('-')[1]; return (+mm)+'月'; };
+  const col=(v,latest)=>{ if(v==null)return `<td style="text-align:center;color:var(--muted);padding:6px 10px">—</td>`;
+    const c=v>=50?'#16a34a':'#dc2626'; const bg=latest?`background:${v>=50?'rgba(22,163,74,.08)':'rgba(220,38,38,.08)'};`:'';
+    return `<td style="text-align:center;font-variant-numeric:tabular-nums;color:${c};font-weight:${latest?800:600};padding:6px 10px;${bg}">${v.toFixed(1)}</td>`; };
+  let html=`<thead><tr><th style="text-align:left;padding:6px 10px;color:var(--muted);font-weight:600;border-bottom:1px solid ${p.border}">指標</th>`
+    + months.map((m,i)=>`<th style="text-align:center;padding:6px 10px;border-bottom:1px solid ${p.border};${i===months.length-1?'font-weight:800;background:var(--chip,rgba(127,127,127,.06))':'color:var(--muted)'}">${mlabel(m)}</th>`).join('')
+    + `</tr></thead><tbody>`;
+  html+=d.series.map((s,ri)=>{ const vals=s.vals.slice(-N);
+    const rb=ri%2?`background:${p.grid}22`:'';
+    return `<tr style="${rb}"><td style="text-align:left;padding:6px 10px;white-space:nowrap;font-weight:600">${s.name}</td>`
+      + vals.map((v,i)=>col(v,i===vals.length-1)).join('') + `</tr>`;
+  }).join('')+`</tbody>`;
+  t.innerHTML=html;
+  // 研判
+  const pmi=d.series.find(s=>s.key==='pmi'), no=d.series.find(s=>s.key==='newOrders');
+  const pv=pmi.vals.at(-1), ppv=pmi.vals.length>1?pmi.vals.at(-2):null;
+  const nv=no.vals.at(-1), npv=no.vals.length>1?no.vals.at(-2):null;
+  metaChip('pmiMeta', pv>=50?'up':'down', `PMI ${pv!=null?pv.toFixed(1):'—'} · ${months.at(-1)?mlabel(months.at(-1)):''}`);
+  const dir=(a,b)=>b==null?'':(a>=b?'↑':'↓');
+  const state=pv>=50?'處於擴張':'落入緊縮';
+  const trend=(ppv!=null&&pv<ppv)?'較上月下滑':(ppv!=null&&pv>ppv)?'較上月回升':'與上月持平';
+  const nTrend=(npv!=null&&nv<npv)?'新增訂單動能下降':(npv!=null&&nv>npv)?'新增訂單回溫':'新增訂單持平';
+  note.innerHTML=`最新 <b>${months.at(-1)}</b> 製造業 PMI <b style="color:${pv>=50?'#16a34a':'#dc2626'}">${pv!=null?pv.toFixed(1):'—'}</b>（${state}${dir(pv,ppv)}，${trend}）；${nTrend}。<b>&gt;50</b> 代表擴張、<b>&lt;50</b> 代表緊縮，50 為榮枯分界。<span style="color:var(--muted)"> ※ 來源:${d.source||'中經院'};${d.note||''}僅供參考,非投資建議。</span>`;
 }
 
 /* ---------- 台灣經濟轉折:國發會景氣對策信號,資料由 Action 寫入 ndc.json ---------- */
