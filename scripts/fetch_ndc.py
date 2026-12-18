@@ -82,7 +82,11 @@ def _iter_urls(obj):
 
 def _read_csv_from_zip(zbytes):
     zf = zipfile.ZipFile(io.BytesIO(zbytes))
-    name = next((n for n in zf.namelist() if CSV_NAME in n), None)
+    # 需精確比對檔名(避免誤抓 schema-景氣指標與燈號.csv 綱要檔)
+    name = next((n for n in zf.namelist() if n.split("/")[-1] == CSV_NAME), None)
+    if not name:
+        name = next((n for n in zf.namelist()
+                     if CSV_NAME in n and not n.split("/")[-1].startswith("schema")), None)
     if not name:
         raise ValueError(f"ZIP 內找不到 {CSV_NAME};內容:{zf.namelist()}")
     raw = zf.read(name)
