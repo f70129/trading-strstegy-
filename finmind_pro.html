@@ -581,7 +581,7 @@ footer b{color:var(--ink-2)}
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
           <div style="flex:1 1 340px;min-width:280px;overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
           <div style="flex:1 1 440px;min-width:280px">
-            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，實斜線＝整體趨勢，虛線延伸＝近 3 月斜率外推下月，水平虛線＝50 榮枯線）</div>
+            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，實斜線＝近 3 月趨勢，虛線延伸＝外推下月，水平虛線＝50 榮枯線）</div>
             <div id="pmiCharts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div>
           </div>
         </div>
@@ -1702,20 +1702,21 @@ function drawPMI(){
       const den=(n*sxx-sx*sx)||1, b=(n*sxy-sx*sy)/den, a=(sy-b*sx)/n; return {a,b}; };
     d.series.forEach(s=>{
       const vals=s.vals.slice(-NB);
-      const co=linCoef(vals), up=co?co.b>=0:true;
-      const reg=co?vals.map((v,i)=>+(co.a+co.b*i).toFixed(2)):vals.map(()=>null);
-      const trendCol=up?'#6366f1':'#f59e0b';
-      // 外推用「近 3 個月斜率」,自最新實際值延伸一格,較貼近最新轉折
-      const fin3=vals.filter(v=>v!=null), last3=fin3.slice(-3), lastV=fin3.length?fin3[fin3.length-1]:null;
+      // 只取最近 3 個月做趨勢(迴歸),不跨整年
+      let lastIdx=-1; for(let i=vals.length-1;i>=0;i--){ if(vals[i]!=null){lastIdx=i;break;} }
+      const fin=vals.filter(v=>v!=null), last3=fin.slice(-3), n3=last3.length;
       const co3=linCoef(last3);
-      const fv=(co3&&lastV!=null)?+(lastV+co3.b).toFixed(1):null;  // 下月外推預測
-      pmiFc[s.key]=fv;
-      const fUp=co3?co3.b>=0:up, fcCol=fUp?'#6366f1':'#f59e0b';
-      // 預測虛線段:自最新實際值 → 外推點(貼齊最後一根柱)
+      const up=co3?co3.b>=0:true, tcol=up?'#6366f1':'#f59e0b';
+      // 近 3 月趨勢線(實線):落在最後 n3 根柱上
+      const trendData=new Array(NB+1).fill(null);
+      if(co3&&lastIdx>=n3-1){ for(let j=0;j<n3;j++){ trendData[lastIdx-(n3-1)+j]=+(co3.a+co3.b*j).toFixed(2); } }
+      // 外推(虛線):沿同一條 3 月趨勢線延伸一格到下月
       const fdata=new Array(NB+1).fill(null);
-      if(fv!=null){ fdata[NB-1]=lastV; fdata[NB]=fv; }
-      const fin=vals.filter(v=>v!=null).concat(fv!=null?[fv]:[]);
-      const lo=Math.floor(Math.min(50,...(fin.length?fin:[50]))-2), hi=Math.ceil(Math.max(50,...(fin.length?fin:[50]))+2);
+      let fv=null;
+      if(co3&&lastIdx>=n3-1){ fv=+(co3.a+co3.b*n3).toFixed(1); fdata[lastIdx]=+(co3.a+co3.b*(n3-1)).toFixed(2); fdata[NB]=fv; }
+      pmiFc[s.key]=fv;
+      const fin2=fin.concat(fv!=null?[fv]:[]);
+      const lo=Math.floor(Math.min(50,...(fin2.length?fin2:[50]))-2), hi=Math.ceil(Math.max(50,...(fin2.length?fin2:[50]))+2);
       const c=mk('chart-pmi-'+s.key); if(!c)return;
       c.setOption({animation:false,
         tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},valueFormatter:v=>v==null?'—':(+v).toFixed(1)},
@@ -1724,10 +1725,10 @@ function drawPMI(){
         yAxis:{type:'value',min:lo,max:hi,splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:8},axisLine:{show:false},axisTick:{show:false}},
         series:[{type:'bar',data:vals.map(v=>({value:v,itemStyle:{color:v==null?p.muted:(v>=50?'#16a34a':'#dc2626')}})).concat([null]),barWidth:'62%',barCategoryGap:'20%',
           markLine:{symbol:'none',silent:true,data:[{yAxis:50}],lineStyle:{color:p.muted,type:'dashed',width:1},label:{show:false}}},
-          {name:'趨勢',type:'line',data:reg.concat([null]),showSymbol:false,smooth:false,z:3,lineStyle:{width:1.8,color:trendCol},tooltip:{show:false}},
-          {name:'預測',type:'line',data:fdata,showSymbol:true,symbolSize:5,smooth:false,z:4,
-            lineStyle:{width:1.8,color:fcCol,type:'dashed'},itemStyle:{color:fcCol},
-            label:{show:true,position:'top',fontSize:9,fontWeight:700,color:fcCol,formatter:o=>o.dataIndex===NB&&o.value!=null?(+o.value).toFixed(1):''},
+          {name:'近3月趨勢',type:'line',data:trendData,showSymbol:false,smooth:false,z:3,lineStyle:{width:1.8,color:tcol},tooltip:{show:false}},
+          {name:'外推',type:'line',data:fdata,showSymbol:true,symbolSize:5,smooth:false,z:4,
+            lineStyle:{width:1.8,color:tcol,type:'dashed'},itemStyle:{color:tcol},
+            label:{show:true,position:'top',fontSize:9,fontWeight:700,color:tcol,formatter:o=>o.dataIndex===NB&&o.value!=null?(+o.value).toFixed(1):''},
             tooltip:{show:false}}]},true);
     });
   }
