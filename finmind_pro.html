@@ -581,7 +581,7 @@ footer b{color:var(--ink-2)}
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
           <div style="flex:1 1 340px;min-width:280px;overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
           <div style="flex:1 1 440px;min-width:280px">
-            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，斜線＝趨勢線，虛線＝50 榮枯線）</div>
+            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，實斜線＝趨勢，虛線延伸＝下月外推預測，水平虛線＝50 榮枯線）</div>
             <div id="pmiCharts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div>
           </div>
         </div>
@@ -1683,34 +1683,48 @@ function drawPMI(){
   }).join('')+`</tbody>`;
   t.innerHTML=html;
   // 各指標每月柱狀圖(柱色:≥50 綠/<50 紅,虛線=50 榮枯線)
+  const pmiFc={};
   const host=document.getElementById('pmiCharts');
   if(host){
     const NB=Math.min(12,d.months.length), bm=d.months.slice(-NB);
+    // 下個月標籤(外推預測用)
+    let [fy,fm]=bm[bm.length-1].split('-').map(Number); fm++; if(fm>12){fm=1;fy++;}
+    const nextLabel=fm+'月(預)';
     if(!host.children.length){
       host.innerHTML=d.series.map(s=>`<div style="border:1px solid ${p.border};border-radius:9px;padding:7px 8px;background:${p.panel}">
         <div style="font-size:11px;font-weight:700;margin-bottom:2px">${s.name}</div>
-        <div id="chart-pmi-${s.key}" class="echart" style="height:92px"></div></div>`).join('');
+        <div id="chart-pmi-${s.key}" class="echart" style="height:96px"></div></div>`).join('');
     }
-    const linReg=arr=>{ const pts=arr.map((v,i)=>[i,v]).filter(x=>x[1]!=null);
-      if(pts.length<2)return arr.map(()=>null);
+    const linCoef=arr=>{ const pts=arr.map((v,i)=>[i,v]).filter(x=>x[1]!=null);
+      if(pts.length<2)return null;
       const n=pts.length, sx=pts.reduce((a,x)=>a+x[0],0), sy=pts.reduce((a,x)=>a+x[1],0),
         sxx=pts.reduce((a,x)=>a+x[0]*x[0],0), sxy=pts.reduce((a,x)=>a+x[0]*x[1],0);
-      const den=(n*sxx-sx*sx)||1, b=(n*sxy-sx*sy)/den, a=(sy-b*sx)/n;
-      return arr.map((v,i)=>+(a+b*i).toFixed(2)); };
+      const den=(n*sxx-sx*sx)||1, b=(n*sxy-sx*sy)/den, a=(sy-b*sx)/n; return {a,b}; };
     d.series.forEach(s=>{
       const vals=s.vals.slice(-NB);
-      const reg=linReg(vals), up=reg[reg.length-1]>=reg[0];
-      const fin=vals.filter(v=>v!=null);
+      const co=linCoef(vals), up=co?co.b>=0:true;
+      const reg=co?vals.map((v,i)=>+(co.a+co.b*i).toFixed(2)):vals.map(()=>null);
+      const fv=co?+(co.a+co.b*NB).toFixed(1):null;  // 下月外推預測
+      pmiFc[s.key]=fv;
+      const trendCol=up?'#6366f1':'#f59e0b';
+      // 預測虛線段:連接最後一個趨勢點 → 外推點
+      const fdata=new Array(NB+1).fill(null);
+      if(co){ fdata[NB-1]=reg[NB-1]; fdata[NB]=fv; }
+      const fin=vals.filter(v=>v!=null).concat(fv!=null?[fv]:[]);
       const lo=Math.floor(Math.min(50,...(fin.length?fin:[50]))-2), hi=Math.ceil(Math.max(50,...(fin.length?fin:[50]))+2);
       const c=mk('chart-pmi-'+s.key); if(!c)return;
       c.setOption({animation:false,
         tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},valueFormatter:v=>v==null?'—':(+v).toFixed(1)},
-        grid:{left:24,right:6,top:6,bottom:16},
-        xAxis:{type:'category',data:bm.map(mlabel),axisLabel:{color:p.muted,fontSize:8,interval:NB>7?1:0},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
+        grid:{left:24,right:8,top:8,bottom:16},
+        xAxis:{type:'category',data:bm.map(mlabel).concat([nextLabel]),axisLabel:{color:p.muted,fontSize:8,interval:NB>7?1:0},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
         yAxis:{type:'value',min:lo,max:hi,splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:8},axisLine:{show:false},axisTick:{show:false}},
-        series:[{type:'bar',data:vals.map(v=>({value:v,itemStyle:{color:v==null?p.muted:(v>=50?'#16a34a':'#dc2626')}})),barWidth:'62%',barCategoryGap:'20%',
+        series:[{type:'bar',data:vals.map(v=>({value:v,itemStyle:{color:v==null?p.muted:(v>=50?'#16a34a':'#dc2626')}})).concat([null]),barWidth:'62%',barCategoryGap:'20%',
           markLine:{symbol:'none',silent:true,data:[{yAxis:50}],lineStyle:{color:p.muted,type:'dashed',width:1},label:{show:false}}},
-          {name:'趨勢',type:'line',data:reg,showSymbol:false,smooth:false,z:3,lineStyle:{width:1.8,color:up?'#6366f1':'#f59e0b'},tooltip:{show:false}}]},true);
+          {name:'趨勢',type:'line',data:reg.concat([null]),showSymbol:false,smooth:false,z:3,lineStyle:{width:1.8,color:trendCol},tooltip:{show:false}},
+          {name:'預測',type:'line',data:fdata,showSymbol:true,symbolSize:5,smooth:false,z:4,
+            lineStyle:{width:1.8,color:trendCol,type:'dashed'},itemStyle:{color:trendCol},
+            label:{show:true,position:'top',fontSize:9,fontWeight:700,color:trendCol,formatter:o=>o.dataIndex===NB&&o.value!=null?(+o.value).toFixed(1):''},
+            tooltip:{show:false}}]},true);
     });
   }
   // 研判
@@ -1722,7 +1736,9 @@ function drawPMI(){
   const state=pv>=50?'處於擴張':'落入緊縮';
   const trend=(ppv!=null&&pv<ppv)?'較上月下滑':(ppv!=null&&pv>ppv)?'較上月回升':'與上月持平';
   const nTrend=(npv!=null&&nv<npv)?'新增訂單動能下降':(npv!=null&&nv>npv)?'新增訂單回溫':'新增訂單持平';
-  note.innerHTML=`最新 <b>${months.at(-1)}</b> 製造業 PMI <b style="color:${pv>=50?'#16a34a':'#dc2626'}">${pv!=null?pv.toFixed(1):'—'}</b>（${state}${dir(pv,ppv)}，${trend}）；${nTrend}。<b>&gt;50</b> 代表擴張、<b>&lt;50</b> 代表緊縮，50 為榮枯分界。<span style="color:var(--muted)"> ※ 來源:${d.source||'中經院'};${d.note||''}僅供參考,非投資建議。</span>`;
+  const fcv=pmiFc.pmi;
+  const fcTxt=(fcv!=null)?`趨勢外推下月 PMI 約 <b style="color:${fcv>=50?'#16a34a':'#dc2626'}">${fcv.toFixed(1)}</b>（${fcv>=50?'仍擴張':'恐轉緊縮'}）。`:'';
+  note.innerHTML=`最新 <b>${months.at(-1)}</b> 製造業 PMI <b style="color:${pv>=50?'#16a34a':'#dc2626'}">${pv!=null?pv.toFixed(1):'—'}</b>（${state}${dir(pv,ppv)}，${trend}）；${nTrend}。${fcTxt}<b>&gt;50</b> 代表擴張、<b>&lt;50</b> 代表緊縮，50 為榮枯分界。<span style="color:var(--muted)"> ※ 外推為線性迴歸趨勢的簡單延伸,非正式預測;來源:${d.source||'中經院'};${d.note||''}僅供參考,非投資建議。</span>`;
 }
 
 
