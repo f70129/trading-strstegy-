@@ -1,32 +1,36 @@
 #!/usr/bin/env python3
-"""探測台灣 PMI 分項 / 國發會景氣 的免費程式化來源。"""
-import json, re, sys, requests
+"""深掘:6099 景氣指標及燈號 下載資源 + 搜尋台灣 PMI 資料集。"""
+import json, sys, requests
 UA={"User-Agent":"Mozilla/5.0","Accept":"*/*"}
-def g(u,**kw):
+def gj(u,**kw):
     try:
-        r=requests.get(u,headers=UA,timeout=40,**kw); return r.status_code, r
-    except Exception as e: return None, e
+        r=requests.get(u,headers=UA,timeout=40,**kw); 
+        try: return r.status_code, r.json()
+        except: return r.status_code, r.text[:200]
+    except Exception as e: return None, str(e)
 
-# 1) FinMind datalist:找 PMI/景氣/指標 相關資料集
-st,r=g("https://api.finmindtrade.com/api/v4/datalist")
-if st==200:
-    try:
-        ds=r.json().get("data",[])
-        print(f"[finmind] datasets={len(ds)}",file=sys.stderr)
-        for name in ds:
-            s=str(name)
-            if any(k in s for k in ("PMI","Business","Indicator","Manufactur","Pmi","Cycle","Monitor","Macro","Sentiment")):
-                print(f"  fm_ds={s}",file=sys.stderr)
-    except Exception as e: print(f"[finmind] parse err {e}",file=sys.stderr)
-else:
-    print(f"[finmind] datalist status={st} {r}",file=sys.stderr)
+# 1) 6099 完整 metadata → 下載資源 URL / 格式
+st,j=gj("https://data.gov.tw/api/v2/rest/dataset/6099")
+print(f"[6099] status={st}",file=sys.stderr)
+if isinstance(j,dict):
+    res=j.get("result",{})
+    print(f"  title={res.get('title')}",file=sys.stderr)
+    for d in res.get("distribution",[]):
+        print(f"  dist fmt={d.get('resourceFormat')} url={d.get('resourceDownloadUrl')}",file=sys.stderr)
 
-# 2) 國發會景氣指標 開放資料(data.gov.tw / NDC)
+# 2) 搜尋 PMI / 採購經理人 資料集
 for u in [
-    "https://data.gov.tw/api/v2/rest/dataset/6099",          # 景氣對策信號(猜)
-    "https://index.ndc.gov.tw/n/json/data/eco",              # NDC 系統(猜)
-    "https://www.cier.edu.tw/site/cier/public/data/PMI.json" # CIER(猜)
+    "https://data.gov.tw/api/v2/rest/dataset?q=%E6%8E%A1%E8%B3%BC%E7%B6%93%E7%90%86%E4%BA%BA&limit=8",
+    "https://data.gov.tw/api/v2/rest/dataset?q=PMI&limit=8",
+    "https://data.gov.tw/api/front/dataset/search?keyword=%E6%8E%A1%E8%B3%BC%E7%B6%93%E7%90%86%E4%BA%BA&limit=8",
 ]:
-    st,r=g(u)
-    head=(r.text[:160] if hasattr(r,'text') else str(r))
-    print(f"[tw] {u} -> {st} head={head!r}",file=sys.stderr)
+    st,j=gj(u)
+    print(f"[search] {u[:70]} -> {st}",file=sys.stderr)
+    if isinstance(j,dict):
+        items=(j.get("result",{}) or {})
+        arr=items.get("results") or items.get("dataset") or items.get("datasets") or (j.get("result") if isinstance(j.get("result"),list) else [])
+        if isinstance(arr,list):
+            for it in arr[:8]:
+                print(f"    id={it.get('datasetId') or it.get('id')} title={it.get('title')}",file=sys.stderr)
+        else:
+            print(f"    keys={list(items.keys())[:10]}",file=sys.stderr)
