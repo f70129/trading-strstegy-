@@ -583,26 +583,6 @@ footer b{color:var(--ink-2)}
       </div>
     </section>
 
-    <!-- 台灣景氣對策信號：國發會景氣燈號 -->
-    <section class="card col-12" id="ndcCard">
-      <div class="hd"><span class="t">台灣景氣對策信號（國發會）</span><span class="s">景氣燈號 + 領先/同時指標（近 1 年，月）</span><div class="meta" id="ndcMeta"></div></div>
-      <div class="body">
-        <div class="finra-stats">
-          <div class="ftile"><span class="lb">最新景氣燈號</span><span class="vv" id="ndcLight">—</span><span class="sub" id="ndcLightSub">—</span></div>
-          <div class="ftile"><span class="lb">對策信號分數</span><span class="vv" id="ndcScore">—</span><span class="sub">藍9-16·黃藍17-22·綠23-31·黃紅32-37·紅38-45</span></div>
-          <div class="ftile"><span class="lb">領先指標綜合</span><span class="vv" id="ndcLead">—</span><span class="sub" id="ndcLeadSub">—</span></div>
-          <div class="ftile"><span class="lb">同時指標綜合</span><span class="vv" id="ndcCoin">—</span><span class="sub" id="ndcCoinSub">—</span></div>
-        </div>
-        <div class="mini-title" style="margin-top:4px">近 12 個月燈號</div>
-        <div id="ndcLights" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px"></div>
-        <div class="finra-charts">
-          <div><div class="mini-title">領先指標綜合指數（近 1 年）</div><div id="chart-ndc-lead" class="echart" style="height:190px"></div></div>
-          <div><div class="mini-title">同時指標綜合指數（近 1 年）</div><div id="chart-ndc-coin" class="echart" style="height:190px"></div></div>
-        </div>
-        <div class="mg-note" id="ndcNote"></div>
-      </div>
-    </section>
-
     <!-- CBOE 股票 Put/Call 比率 -->
     <section class="card col-12" id="pccCard">
       <div class="hd"><span class="t">CBOE 股票 Put/Call 比率</span><span class="s">美股每日反向情緒 · 恐慌=潛在買點</span><div class="meta" id="pccMeta"></div></div>
@@ -940,7 +920,6 @@ async function loadAll(){
   if(!FINRA)loadFINRA(); // 美國 FINRA 月度融資餘額，與個股無關，載入一次即快取
   if(!USRISK)loadUSRISK(); // 美股即時槓桿/風險替代(HY利差日 + CFTC COT週) + 五大景氣循環，載入一次即快取
   if(!PMI_DATA)loadPMI(); // 台灣製造業 PMI 細項(中經院)，與個股無關，載入一次即快取
-  if(!NDC)loadNDC(); // 台灣景氣對策信號(國發會)，與個股無關，載入一次即快取
   if(!PCC)loadPCC(); // CBOE 股票 Put/Call 比率（每日），與個股無關，載入一次即快取
   if(!OTC)loadOTC(); // 櫃買指數 × 融資減碼 追蹤，與個股無關，載入一次即快取
   if(!PCR)loadPCR(); // 台指選擇權 P/C 未平倉比回測，與個股無關，載入一次即快取
@@ -979,7 +958,7 @@ function updateHeader(id,name){
 /* ---------- render orchestrator ---------- */
 function renderAll(){
   if(!PRICE.length)return;
-  [renderMain,renderMACD,renderInst,renderMargin,renderScore,renderLevels,renderSignals,drawMacro,drawHolders,drawAAII,renderStockMargin,drawMarketMargin,drawFINRA,drawUSRISK,drawCycles,drawPMI,drawNDC,drawPCC,drawPCR,drawOTC,drawBreadth,drawRiskOverview,renderAdvice]
+  [renderMain,renderMACD,renderInst,renderMargin,renderScore,renderLevels,renderSignals,drawMacro,drawHolders,drawAAII,renderStockMargin,drawMarketMargin,drawFINRA,drawUSRISK,drawCycles,drawPMI,drawPCC,drawPCR,drawOTC,drawBreadth,drawRiskOverview,renderAdvice]
     .forEach(fn=>{try{fn();}catch(e){console.error(fn.name,e);}});
   requestAnimationFrame(()=>Object.values(charts).forEach(c=>c&&c.resize()));
 }
@@ -1041,7 +1020,6 @@ let macroMode='stack';
 function setMacroMode(m,el){ macroMode=m; document.querySelectorAll('#macroModeBtns .rbtn').forEach(b=>b.classList.remove('on')); if(el)el.classList.add('on'); try{drawMacro();}catch(e){} }
 function zscore(arr){ const v=arr.filter(x=>x!=null&&isFinite(x)); if(v.length<2)return arr.map(()=>null); const m=v.reduce((a,b)=>a+b,0)/v.length; const sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1; return arr.map(x=>(x==null||!isFinite(x))?null:(x-m)/sd); }
 let USRISK=null, USRISK_LOADING=false;
-let NDC=null;
 let PMI_DATA=null;
 let BREADTH=null, BREADTH_LOADING=false;
 async function yGet(sym,range){
@@ -1710,47 +1688,6 @@ function drawPMI(){
   note.innerHTML=`最新 <b>${months.at(-1)}</b> 製造業 PMI <b style="color:${pv>=50?'#16a34a':'#dc2626'}">${pv!=null?pv.toFixed(1):'—'}</b>（${state}${dir(pv,ppv)}，${trend}）；${nTrend}。<b>&gt;50</b> 代表擴張、<b>&lt;50</b> 代表緊縮，50 為榮枯分界。<span style="color:var(--muted)"> ※ 來源:${d.source||'中經院'};${d.note||''}僅供參考,非投資建議。</span>`;
 }
 
-/* ---------- 台灣經濟轉折:國發會景氣對策信號,資料由 Action 寫入 ndc.json ---------- */
-async function loadNDC(){
-  try{ const r=await fetch('ndc.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&j.latest)NDC=j;} }catch(e){}
-  try{drawNDC();}catch(e){}
-}
-function drawNDC(){
-  const card=document.getElementById('ndcCard'); if(!card)return; const p=pal();
-  if(!NDC||!NDC.latest){ metaChip('ndcMeta','neu','等待 Action'); const nt=document.getElementById('ndcNote'); if(nt)nt.textContent='台灣景氣對策信號(燈號)與領先/同時指標由每月 GitHub Action 自國發會 data.gov.tw 寫入 ndc.json;首次執行後顯示。'; return; }
-  const L=NDC.latest, lights=NDC.lights||[], lead=NDC.leading||[], coin=NDC.coincident||[];
-  const lm=NDC.lightMap||{};
-  // 燈號 tiles
-  const le=document.getElementById('ndcLight'); le.textContent=L.label||L.light; le.style.color=L.color;
-  document.getElementById('ndcLightSub').textContent=(L.desc||'')+' · '+L.date;
-  const se=document.getElementById('ndcScore'); se.textContent=L.score; se.style.color=L.color;
-  const fmtChg=(arr,id,subId)=>{ const e=document.getElementById(id), s=document.getElementById(subId);
-    if(!arr.length){e.textContent='—';return;} const last=arr.at(-1), prev=arr.length>1?arr.at(-2):null;
-    e.textContent=last.v.toFixed(1);
-    if(prev){ const d=last.v-prev.v; s.textContent=(d>=0?'▲ +':'▼ ')+d.toFixed(2)+' 月變動'; s.style.color=d>=0?'#16a34a':'#dc2626'; }
-    else s.textContent=last.date; };
-  fmtChg(lead,'ndcLead','ndcLeadSub'); fmtChg(coin,'ndcCoin','ndcCoinSub');
-  // 近 12 月燈號條
-  const host=document.getElementById('ndcLights');
-  host.innerHTML=lights.slice(-12).map(x=>{ const m=lm[x.light]||{color:'#888',label:x.light};
-    return `<div title="${x.date} ${m.label||''} ${x.score}分" style="flex:1;min-width:34px;text-align:center">
-      <div style="height:26px;border-radius:5px;background:${m.color};display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700">${x.score}</div>
-      <div style="font-size:9px;color:var(--muted);margin-top:2px">${x.date.slice(2)}</div></div>`; }).join('');
-  // 折線
-  const lineOpt=(d,color)=>({animation:false,
-    tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},valueFormatter:v=>v==null?'—':(+v).toFixed(2)},
-    grid:{left:46,right:12,top:10,bottom:22},
-    xAxis:{type:'category',data:d.map(x=>x.date.slice(2)),axisLabel:{color:p.muted,fontSize:9,interval:Math.ceil(d.length/8)},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
-    yAxis:{type:'value',scale:true,splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:9},axisLine:{show:false},axisTick:{show:false}},
-    series:[{type:'line',data:d.map(x=>x.v),showSymbol:false,smooth:true,lineStyle:{width:1.8,color},areaStyle:{color:color+'1a'}}]});
-  const cl=mk('chart-ndc-lead'); if(cl)cl.setOption(lineOpt(lead,'#3fb6f0'),true);
-  const cc=mk('chart-ndc-coin'); if(cc)cc.setOption(lineOpt(coin,'#a78bfa'),true);
-  metaChip('ndcMeta', L.light==='藍'||L.light==='黃藍'?'down':(L.light==='紅'||L.light==='黃紅'?'warn':'up'),
-    `${L.light}燈 ${L.score} · ${L.date}`);
-  const trend=lead.length>1?(lead.at(-1).v-lead.at(-2).v):0;
-  const tone = L.light==='紅'?'景氣熱絡、可能過熱,留意政策與基期反轉風險。' : L.light==='黃紅'?'景氣轉熱、擴張中。' : L.light==='綠'?'景氣穩定。' : L.light==='黃藍'?'景氣轉弱、需留意下行風險。' : '景氣低迷,常為打底/轉折區。';
-  document.getElementById('ndcNote').innerHTML=`最新 <b>${L.date}</b> 景氣對策信號 <b style="color:${L.color}">${L.label||L.light}(${L.score}分)</b>——${tone} 領先指標近月${trend>=0?'回升':'下滑'}(${trend>=0?'+':''}${trend.toFixed(2)}),為景氣轉折的領先訊號。<span style="color:var(--muted)"> ※ 來源:${NDC.source||'國發會'};領先/同時指標為綜合指數(不含趨勢前已季節調整),每月更新,僅供參考。</span>`;
-}
 
 function drawFINRA(){
   const card=document.getElementById('finraCard'); if(!card)return; const p=pal();
