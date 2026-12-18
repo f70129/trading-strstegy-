@@ -1,8 +1,8 @@
-name: Update US risk proxies (HY OAS + NAAIM)
+name: Update US risk proxies (HY OAS + 10Y + COT + cycles)
 
 on:
   schedule:
-    # HY OAS 每日更新、NAAIM 每週;每天 13:30 UTC 檢查一次,有變動才提交
+    # HY OAS/10Y 每日、COT 每週、cycles 每月;每天 13:30 UTC 檢查一次,有變動才提交
     - cron: "30 13 * * *"
   workflow_dispatch:
 
@@ -30,6 +30,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No change in US risk data."
           else
-            git commit -m "chore: update US risk proxies (HY OAS + NAAIM)"
+            git commit -m "chore: update US risk proxies (HY OAS + 10Y + COT + cycles)"
             git push
           fi

@@ -8,6 +8,7 @@
 import json
 import os
 import re
+import statistics
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -73,7 +74,7 @@ def _fred_api(series_id, cosd):
             if re.match(r"\d{4}-\d{2}-\d{2}", o.get("date", "")) and num(o.get("value")) is not None]
 
 
-def fetch_fred(series_id, source, decimals=2, keep=520, years=3):
+def _fred_series(series_id, years=3):
     cosd = (datetime.now(timezone.utc) - timedelta(days=365 * years)).strftime("%Y-%m-%d")
     pairs, errs = [], []
     for name, fn in (("proxy", _fred_proxy), ("api", _fred_api), ("csv", _fred_csv)):  # proxy 先(CSV host 常對機房IP逾時)
@@ -88,9 +89,86 @@ def fetch_fred(series_id, source, decimals=2, keep=520, years=3):
     pairs.sort(key=lambda x: x[0])
     if not pairs:
         raise ValueError(f"{series_id} unavailable ({' | '.join(errs)}; 需 FRED_API_KEY)")
+    return pairs
+
+
+def fetch_fred(series_id, source, decimals=2, keep=520, years=3):
+    pairs = _fred_series(series_id, years)
     rows = [{"date": d, "v": round(v, decimals)} for d, v in pairs][-keep:]
     print(f"[usrisk] {series_id} {len(rows)} rows; latest {rows[-1]}")
     return {"source": source, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "data": rows}
+
+
+# ── 五大週期(模型估計)────────────────────────────────────────────────
+# 以 (相對位階 z 分數的正負) × (近期斜率的正負) 定位四象限:
+#   z<0 & slope↑ → 谷底回升(復甦) ; z≥0 & slope↑ → 擴張(過熱)
+#   z≥0 & slope↓ → 見頂趨緩       ; z<0 & slope↓ → 下行探底
+# 位置% 以 0/100 為週期谷底。資料取自 FRED,僅供參考。
+CYCLE_DEFS = [
+    ("kitchin", "基欽庫存週期", "INDPRO",        False, "工業生產指數", "約 3–4 年", 5),
+    ("juglar",  "朱格拉設備週期", "NEWORDER",     False, "核心資本財新訂單(設備投資)", "約 7–11 年", 7),
+    ("usd",     "美元資金週期", "DTWEXBGS",       False, "廣義美元指數(全球美元流動性)", "約 15 年", 7),
+    ("credit",  "信用週期",     "BAMLH0A0HYM2",   True,  "高收益債利差(反向:利差↑=信用收緊)", "約 3–5 年", 7),
+]
+PHASES = {
+    "rec": ("谷底回升(復甦)", 12.5),
+    "exp": ("擴張(過熱)", 37.5),
+    "top": ("見頂趨緩", 62.5),
+    "dn":  ("下行探底", 87.5),
+}
+
+
+def _cycle_phase(vals, invert):
+    n = len(vals)
+    mean = statistics.fmean(vals)
+    std = statistics.pstdev(vals) or 1.0
+    z = (vals[-1] - mean) / std
+    look = max(3, n // 8)
+    slope = vals[-1] - (vals[-look - 1] if n > look else vals[0])
+    if invert:
+        z, slope = -z, -slope
+    up = slope >= 0
+    if z < 0 and up:
+        key = "rec"
+    elif z >= 0 and up:
+        key = "exp"
+    elif z >= 0 and not up:
+        key = "top"
+    else:
+        key = "dn"
+    label, pos = PHASES[key]
+    return {"phase": label, "pos": pos, "z": round(z, 2),
+            "slope": "up" if up else "down"}
+
+
+def fetch_cycles():
+    items = []
+    for key, name, sid, invert, desc, span, yrs in CYCLE_DEFS:
+        try:
+            pairs = _fred_series(sid, years=yrs)
+            vals = [v for _, v in pairs]
+            if len(vals) < 12:
+                raise ValueError("資料點不足")
+            ph = _cycle_phase(vals, invert)
+            spark = [round(v, 2) for v in vals[-24:]]
+            items.append({"key": key, "name": name, "series": sid, "desc": desc,
+                          "span": span, "latest": round(vals[-1], 2),
+                          "latestDate": pairs[-1][0], **ph, "spark": spark})
+            print(f"[usrisk] cycle {key} {ph['phase']} z={ph['z']} slope={ph['slope']}")
+        except Exception as e:
+            print(f"[usrisk] cycle {key} FAILED: {e}", file=sys.stderr)
+    # 康波長週期(50–60 年):非短期資料可估,給定性模型判讀
+    items.append({
+        "key": "kondratiev", "name": "康波長週期", "series": "", "desc": "AI·能源轉型等新技術長波擴散",
+        "span": "約 50–60 年", "latest": None, "latestDate": None,
+        "phase": "復甦期(第六波:AI·能源轉型啟動)", "pos": 18.0, "z": None, "slope": "up",
+        "spark": [], "qualitative": True,
+    })
+    if not items:
+        raise ValueError("no cycles")
+    return {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "note": "模型估計(FRED 資料,位階 z×斜率四象限),僅供參考",
+            "items": items}
 
 
 def fetch_hyoas():
@@ -144,7 +222,8 @@ def main():
         payload = {}
 
     ok = 0
-    for key, fn in (("hyoas", fetch_hyoas), ("ust10y", fetch_ust10y), ("curve", fetch_curve), ("cot", fetch_cot)):
+    for key, fn in (("hyoas", fetch_hyoas), ("ust10y", fetch_ust10y), ("curve", fetch_curve),
+                    ("cot", fetch_cot), ("cycles", fetch_cycles)):
         try:
             payload[key] = fn()
             ok += 1
