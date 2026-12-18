@@ -578,7 +578,13 @@ footer b{color:var(--ink-2)}
     <section class="card col-12" id="pmiCard">
       <div class="hd"><span class="t">台灣經濟轉折追蹤 · 製造業 PMI</span><span class="s">中經院 製造業採購經理人指數細項（月）· &gt;50 擴張 / &lt;50 緊縮</span><div class="meta" id="pmiMeta"></div></div>
       <div class="body">
-        <div style="overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+          <div style="flex:1 1 340px;min-width:280px;overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
+          <div style="flex:1 1 440px;min-width:280px">
+            <div class="mini-title" style="margin-bottom:6px">各指標每月變化（柱＝月值，虛線＝50 榮枯線）</div>
+            <div id="pmiCharts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div>
+          </div>
+        </div>
         <div class="mg-note" id="pmiNote"></div>
       </div>
     </section>
@@ -1676,6 +1682,29 @@ function drawPMI(){
       + vals.map((v,i)=>col(v,i===vals.length-1)).join('') + `</tr>`;
   }).join('')+`</tbody>`;
   t.innerHTML=html;
+  // 各指標每月柱狀圖(柱色:≥50 綠/<50 紅,虛線=50 榮枯線)
+  const host=document.getElementById('pmiCharts');
+  if(host){
+    const NB=Math.min(12,d.months.length), bm=d.months.slice(-NB);
+    if(!host.children.length){
+      host.innerHTML=d.series.map(s=>`<div style="border:1px solid ${p.border};border-radius:9px;padding:7px 8px;background:${p.panel}">
+        <div style="font-size:11px;font-weight:700;margin-bottom:2px">${s.name}</div>
+        <div id="chart-pmi-${s.key}" class="echart" style="height:92px"></div></div>`).join('');
+    }
+    d.series.forEach(s=>{
+      const vals=s.vals.slice(-NB);
+      const fin=vals.filter(v=>v!=null);
+      const lo=Math.floor(Math.min(50,...(fin.length?fin:[50]))-2), hi=Math.ceil(Math.max(50,...(fin.length?fin:[50]))+2);
+      const c=mk('chart-pmi-'+s.key); if(!c)return;
+      c.setOption({animation:false,
+        tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},valueFormatter:v=>v==null?'—':(+v).toFixed(1)},
+        grid:{left:24,right:6,top:6,bottom:16},
+        xAxis:{type:'category',data:bm.map(mlabel),axisLabel:{color:p.muted,fontSize:8,interval:NB>7?1:0},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
+        yAxis:{type:'value',min:lo,max:hi,splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:8},axisLine:{show:false},axisTick:{show:false}},
+        series:[{type:'bar',data:vals.map(v=>({value:v,itemStyle:{color:v==null?p.muted:(v>=50?'#16a34a':'#dc2626')}})),barWidth:'62%',barCategoryGap:'20%',
+          markLine:{symbol:'none',silent:true,data:[{yAxis:50}],lineStyle:{color:p.muted,type:'dashed',width:1},label:{show:false}}}]},true);
+    });
+  }
   // 研判
   const pmi=d.series.find(s=>s.key==='pmi'), no=d.series.find(s=>s.key==='newOrders');
   const pv=pmi.vals.at(-1), ppv=pmi.vals.length>1?pmi.vals.at(-2):null;
