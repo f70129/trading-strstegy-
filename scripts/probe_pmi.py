@@ -1,87 +1,77 @@
 #!/usr/bin/env python3
-"""TEMP probe: 探測 data.gov.tw #6100 臺灣採購經理人指數 的檔案結構。
-列出 distribution 下載連結、ZIP 內檔名、各 CSV 表頭 + 最後兩列。用完即刪。
+"""TEMP probe #2: 找中經院 PMI 細項指標(新增訂單/出口訂單/未完成訂單/客戶存貨/半年展望)的結構化來源。
+探 CIER 官網的歷史資料檔連結,以及 index.ndc.gov.tw PMI 查詢系統的資料 API。用完即刪。
 """
-import csv
-import io
+import re
 import sys
-import zipfile
 
 import requests
 
-UA = {"User-Agent": "Mozilla/5.0 (compatible; probe/1.0)", "Accept": "*/*"}
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Chrome/120 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,*/*"}
+
+CIER_PAGES = [
+    "https://www.cier.edu.tw/en/eco_cat/pmi-en/",
+    "https://www.cier.edu.tw/eco_cat/pmi",
+    "https://www.cier.edu.tw/eco_cat/%E7%B6%93%E6%BF%9F%E8%A9%95%E6%9E%90/pmi",
+]
+NDC_PMI = "https://index.ndc.gov.tw/n/zh_tw/PMI"
 
 
-def get(url, t=60):
+def get(url, t=45):
     r = requests.get(url, headers=UA, timeout=t)
+    print(f"  GET {url[:90]} -> {r.status_code} ct={r.headers.get('content-type','')} bytes={len(r.content)}")
     r.raise_for_status()
     return r
 
 
-def iter_urls(o):
-    if isinstance(o, dict):
-        for v in o.values():
-            yield from iter_urls(v)
-    elif isinstance(o, list):
-        for v in o:
-            yield from iter_urls(v)
-    elif isinstance(o, str) and o.startswith("http"):
-        yield o
-
-
-def dump_csv(label, raw):
-    text = None
-    for enc in ("utf-8-sig", "utf-8", "big5", "cp950"):
-        try:
-            text = raw.decode(enc)
-            print(f"    [{label}] decoded as {enc}")
-            break
-        except UnicodeDecodeError:
-            continue
-    if text is None:
-        text = raw.decode("utf-8", "replace")
-    rows = list(csv.reader(io.StringIO(text)))
-    print(f"    [{label}] {len(rows)} lines")
-    if rows:
-        print(f"    header= {rows[0]}")
-    for r in rows[1:3]:
-        print(f"    row=    {r}")
-    if len(rows) > 3:
-        print(f"    last=   {rows[-1]}")
+def scan_links(html, base):
+    hrefs = re.findall(r'href=["\']([^"\']+)["\']', html, re.I)
+    srcs = re.findall(r'src=["\']([^"\']+)["\']', html, re.I)
+    keys = ("xls", "xlsx", "csv", "download", "historical", "歷史", "data", "pmi", "detail/")
+    hits = []
+    for u in set(hrefs + srcs):
+        lu = u.lower()
+        if any(k in lu for k in ("xls", "csv", "download")) or "歷史" in u or "historical" in lu:
+            hits.append(u)
+    return hits
 
 
 def main():
-    meta = get("https://data.gov.tw/api/v2/rest/dataset/6100").json()
-    res = meta.get("result", meta)
-    dists = res.get("distribution") or res.get("distributions") or []
-    print(f"distributions: {len(dists)}")
-    for d in dists:
-        print("  dist:", {k: d.get(k) for k in ("resourceName", "resourceFormat", "resourceDownloadUrl")})
-    urls = [u for u in iter_urls(meta) if "Download.ashx" in u or u.lower().endswith((".zip", ".csv", ".xls", ".xlsx"))]
-    print("download-ish urls:")
-    for u in urls[:8]:
-        print("   ", u[:160])
-    if not urls:
-        print("NO download url found; dumping top-level keys:", list(res.keys()))
-        return
-    for u in urls[:3]:
-        print(f"\n==== fetching {u[:120]} ====")
+    print("===== CIER pages =====")
+    for p in CIER_PAGES:
         try:
-            content = get(u).content
-            print("bytes:", len(content), "head:", content[:8])
-            if content[:2] == b"PK":
-                zf = zipfile.ZipFile(io.BytesIO(content))
-                print("ZIP members:")
-                for n in zf.namelist():
-                    print("   ", n, zf.getinfo(n).file_size)
-                for n in zf.namelist():
-                    if n.lower().endswith(".csv") and not n.split("/")[-1].startswith("schema"):
-                        print(f"\n  --- {n} ---")
-                        dump_csv(n, zf.read(n))
-            else:
-                dump_csv(u.split("/")[-1][:30], content)
+            r = get(p)
+            html = r.text
+            hits = scan_links(html, p)
+            print(f"  candidate data links ({len(hits)}):")
+            for h in hits[:30]:
+                print("     ", h[:160])
+            # 直接找 .xls/.xlsx/.csv 完整連結
+            files = re.findall(r'https?://[^"\'\s]+\.(?:xls|xlsx|csv)', html, re.I)
+            for f in set(files)[:20] if False else list(set(files))[:20]:
+                print("    FILE:", f[:170])
         except Exception as e:
-            print("fetch err:", e)
+            print("  ERR:", e)
+    print("\n===== NDC PMI query system =====")
+    try:
+        r = get(NDC_PMI)
+        html = r.text
+        # 找資料 API 端點
+        apis = re.findall(r'["\'](/[^"\']*(?:json|api|data|getdata|chart)[^"\']*)["\']', html, re.I)
+        full = re.findall(r'https?://[^"\'\s]+(?:json|api|getData|chart)[^"\'\s]*', html, re.I)
+        print("  relative api-ish:")
+        for a in list(set(apis))[:30]:
+            print("     ", a[:160])
+        print("  absolute api-ish:")
+        for a in list(set(full))[:20]:
+            print("     ", a[:160])
+        # script 檔(資料可能在 js 內)
+        js = re.findall(r'src=["\']([^"\']+\.js[^"\']*)["\']', html, re.I)
+        print("  scripts:", [j[:80] for j in js[:15]])
+    except Exception as e:
+        print("  ERR:", e)
 
 
 if __name__ == "__main__":
