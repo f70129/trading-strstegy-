@@ -76,7 +76,7 @@ def _fred_api(series_id, cosd):
 def fetch_fred(series_id, source, decimals=2, keep=520, years=3):
     cosd = (datetime.now(timezone.utc) - timedelta(days=365 * years)).strftime("%Y-%m-%d")
     pairs, errs = [], []
-    for name, fn in (("csv", _fred_csv), ("proxy", _fred_proxy), ("api", _fred_api)):
+    for name, fn in (("proxy", _fred_proxy), ("api", _fred_api), ("csv", _fred_csv)):  # proxy 先(CSV host 常對機房IP逾時)
         try:
             pairs = fn(series_id, cosd)
             if pairs:
