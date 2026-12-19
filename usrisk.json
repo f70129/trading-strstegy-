@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "note": "populated by .github/workflows/usrisk.yml on first run",
   "hyoas": {
     "source": "ICE BofA US HY OAS (FRED)",
-    "updated": "2026-12-18",
+    "updated": "2026-12-19",
     "data": [
       {
         "date": "2024-12-23",
@@ -2089,16 +2089,8 @@
   },
   "cot": {
     "source": "CFTC TFF E-MINI S&P 500 期貨(publicreporting.cftc.gov)",
-    "updated": "2026-12-18",
+    "updated": "2026-12-19",
     "data": [
-      {
-        "date": "2023-11-28",
-        "levNet": -318644,
-        "amNet": 791257,
-        "levPct": -14.0,
-        "amPct": 34.7,
-        "oi": 2279894
-      },
       {
         "date": "2023-12-05",
         "levNet": -353424,
@@ -3370,17 +3362,21 @@
         "levPct": -6.3,
         "amPct": 35.7,
         "oi": 2520349
+      },
+      {
+        "date": "2026-12-16",
+        "levNet": -176284,
+        "amNet": 890877,
+        "levPct": -6.7,
+        "amPct": 33.6,
+        "oi": 2648405
       }
     ]
   },
   "ust10y": {
     "source": "US 10Y Treasury Yield (FRED DGS10)",
-    "updated": "2026-12-18",
+    "updated": "2026-12-19",
     "data": [
-      {
-        "date": "2024-11-15",
-        "v": 4.43
-      },
       {
         "date": "2024-11-18",
         "v": 4.42
@@ -5456,17 +5452,17 @@
       {
         "date": "2026-12-16",
         "v": 4.9
+      },
+      {
+        "date": "2026-12-17",
+        "v": 4.99
       }
     ]
   },
   "curve": {
     "source": "US 10Y-2Y Treasury Spread (FRED T10Y2Y)",
-    "updated": "2026-12-18",
+    "updated": "2026-12-19",
     "data": [
-      {
-        "date": "2024-11-18",
-        "v": 0.13
-      },
       {
         "date": "2024-11-19",
         "v": 0.12
@@ -7542,11 +7538,15 @@
       {
         "date": "2026-12-17",
         "v": 0.18
+      },
+      {
+        "date": "2026-12-18",
+        "v": 0.17
       }
     ]
   },
   "cycles": {
-    "updated": "2026-12-18",
+    "updated": "2026-12-19",
     "note": "模型估計(FRED 資料,位階 z×斜率四象限),僅供參考",
     "items": [
       {
