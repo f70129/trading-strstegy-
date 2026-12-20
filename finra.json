@@ -1,15 +1,9 @@
 {
   "source": "FINRA Margin Statistics (https://www.finra.org/investors/margin-statistics)",
   "unit": "USD millions",
-  "updated": "2026-11-25",
+  "updated": "2026-12-20",
   "count": 120,
   "data": [
-    {
-      "month": "2016-11",
-      "debit": 539972.0,
-      "fc_cash": 179598.0,
-      "fc_margin": 187085.0
-    },
     {
       "month": "2016-12",
       "debit": 529372.0,
@@ -723,6 +717,12 @@
       "debit": 1448360.0,
       "fc_cash": 210290.0,
       "fc_margin": 212890.0
+    },
+    {
+      "month": "2026-11",
+      "debit": 1360714.0,
+      "fc_cash": 214410.0,
+      "fc_margin": 212700.0
     }
   ]
 }
