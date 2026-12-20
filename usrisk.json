@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "note": "populated by .github/workflows/usrisk.yml on first run",
   "hyoas": {
     "source": "ICE BofA US HY OAS (FRED)",
-    "updated": "2026-12-19",
+    "updated": "2026-12-20",
     "data": [
       {
         "date": "2024-12-23",
@@ -2089,7 +2089,7 @@
   },
   "cot": {
     "source": "CFTC TFF E-MINI S&P 500 期貨(publicreporting.cftc.gov)",
-    "updated": "2026-12-19",
+    "updated": "2026-12-20",
     "data": [
       {
         "date": "2023-12-05",
@@ -3375,7 +3375,7 @@
   },
   "ust10y": {
     "source": "US 10Y Treasury Yield (FRED DGS10)",
-    "updated": "2026-12-19",
+    "updated": "2026-12-20",
     "data": [
       {
         "date": "2024-11-18",
@@ -5461,7 +5461,7 @@
   },
   "curve": {
     "source": "US 10Y-2Y Treasury Spread (FRED T10Y2Y)",
-    "updated": "2026-12-19",
+    "updated": "2026-12-20",
     "data": [
       {
         "date": "2024-11-19",
@@ -7546,7 +7546,7 @@
     ]
   },
   "cycles": {
-    "updated": "2026-12-19",
+    "updated": "2026-12-20",
     "note": "模型估計(FRED 資料,位階 z×斜率四象限),僅供參考",
     "items": [
       {
