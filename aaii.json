@@ -1,8 +1,92 @@
 {
   "source": "AAII Investor Sentiment Survey (https://www.aaii.com/sentimentsurvey)",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "count": 104,
   "data": [
+    {
+      "week": "2024-09-19",
+      "bull": 50.8,
+      "neutral": 22.8,
+      "bear": 26.4
+    },
+    {
+      "week": "2024-09-26",
+      "bull": 49.6,
+      "neutral": 26.7,
+      "bear": 23.7
+    },
+    {
+      "week": "2024-10-03",
+      "bull": 45.5,
+      "neutral": 27.3,
+      "bear": 27.3
+    },
+    {
+      "week": "2024-10-10",
+      "bull": 49.0,
+      "neutral": 30.4,
+      "bear": 20.6
+    },
+    {
+      "week": "2024-10-17",
+      "bull": 45.5,
+      "neutral": 29.2,
+      "bear": 25.4
+    },
+    {
+      "week": "2024-10-24",
+      "bull": 37.7,
+      "neutral": 32.4,
+      "bear": 29.9
+    },
+    {
+      "week": "2024-10-31",
+      "bull": 39.5,
+      "neutral": 29.6,
+      "bear": 30.9
+    },
+    {
+      "week": "2024-11-07",
+      "bull": 41.5,
+      "neutral": 30.9,
+      "bear": 27.6
+    },
+    {
+      "week": "2024-11-14",
+      "bull": 49.8,
+      "neutral": 21.8,
+      "bear": 28.3
+    },
+    {
+      "week": "2024-11-21",
+      "bull": 41.3,
+      "neutral": 25.5,
+      "bear": 33.2
+    },
+    {
+      "week": "2024-11-28",
+      "bull": 37.1,
+      "neutral": 24.3,
+      "bear": 38.6
+    },
+    {
+      "week": "2024-12-05",
+      "bull": 48.3,
+      "neutral": 21.0,
+      "bear": 30.7
+    },
+    {
+      "week": "2024-12-12",
+      "bull": 43.3,
+      "neutral": 25.0,
+      "bear": 31.7
+    },
+    {
+      "week": "2024-12-19",
+      "bull": 40.7,
+      "neutral": 27.9,
+      "bear": 31.4
+    },
     {
       "week": "2024-12-26",
       "bull": 37.8,
@@ -542,90 +626,6 @@
       "bull": 38.0,
       "neutral": 22.7,
       "bear": 39.3
-    },
-    {
-      "week": "2026-09-17",
-      "bull": 28.8,
-      "neutral": 17.9,
-      "bear": 53.3
-    },
-    {
-      "week": "2026-09-24",
-      "bull": 32.7,
-      "neutral": 19.2,
-      "bear": 48.1
-    },
-    {
-      "week": "2026-10-01",
-      "bull": 34.6,
-      "neutral": 18.9,
-      "bear": 46.5
-    },
-    {
-      "week": "2026-10-08",
-      "bull": 40.3,
-      "neutral": 20.8,
-      "bear": 39.0
-    },
-    {
-      "week": "2026-10-15",
-      "bull": 38.7,
-      "neutral": 19.7,
-      "bear": 41.6
-    },
-    {
-      "week": "2026-10-22",
-      "bull": 36.9,
-      "neutral": 17.3,
-      "bear": 45.8
-    },
-    {
-      "week": "2026-10-29",
-      "bull": 37.8,
-      "neutral": 20.7,
-      "bear": 41.4
-    },
-    {
-      "week": "2026-11-05",
-      "bull": 34.1,
-      "neutral": 17.5,
-      "bear": 48.4
-    },
-    {
-      "week": "2026-11-12",
-      "bull": 30.8,
-      "neutral": 17.8,
-      "bear": 51.4
-    },
-    {
-      "week": "2026-11-19",
-      "bull": 33.3,
-      "neutral": 24.4,
-      "bear": 42.2
-    },
-    {
-      "week": "2026-11-26",
-      "bull": 37.1,
-      "neutral": 17.5,
-      "bear": 45.4
-    },
-    {
-      "week": "2026-12-03",
-      "bull": 42.7,
-      "neutral": 22.6,
-      "bear": 34.7
-    },
-    {
-      "week": "2026-12-10",
-      "bull": 41.5,
-      "neutral": 22.6,
-      "bear": 35.8
-    },
-    {
-      "week": "2026-12-17",
-      "bull": 39.2,
-      "neutral": 20.6,
-      "bear": 40.2
     }
   ]
 }
