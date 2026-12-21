@@ -578,6 +578,8 @@ footer b{color:var(--ink-2)}
     <section class="card col-12" id="pmiCard">
       <div class="hd"><span class="t">台灣經濟轉折追蹤 · 製造業 PMI</span><span class="s">中經院 製造業採購經理人指數細項（月）· &gt;50 擴張 / &lt;50 緊縮</span><div class="meta" id="pmiMeta"></div></div>
       <div class="body">
+        <div class="mini-title" style="margin-bottom:6px">操作訊號（依中經院 PMI 規則，每月公布後自動判讀）</div>
+        <div id="pmiSignals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:14px"></div>
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
           <div style="flex:1 1 340px;min-width:280px;overflow-x:auto"><table id="pmiTable" style="width:100%;border-collapse:collapse;font-size:13px"></table></div>
           <div style="flex:1 1 440px;min-width:280px">
@@ -1682,6 +1684,53 @@ function drawPMI(){
       + vals.map((v,i)=>col(v,i===vals.length-1)).join('') + `</tr>`;
   }).join('')+`</tbody>`;
   t.innerHTML=html;
+  // ── 操作訊號(依中經院 PMI 規則)────────────────────────────────
+  const sg=document.getElementById('pmiSignals');
+  if(sg){
+    const S=k=>{const x=d.series.find(s=>s.key===k);return x?x.vals.filter(v=>v!=null):[];};
+    const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+    const pmiA=S('pmi'), outA=S('outlook'), cusA=S('custInv'), noA=S('newOrders');
+    const out3=avg(outA.slice(-3)), pmi3=avg(pmiA.slice(-3));
+    const pmi12hi=pmiA.length?Math.max(...pmiA.slice(-12)):null;
+    const drop=(pmi12hi!=null&&pmi3!=null)?+(pmi12hi-pmi3).toFixed(1):null;
+    const cus=cusA.length?cusA.at(-1):null;
+    const gapNow=(noA.length&&cusA.length)?noA.at(-1)-cusA.at(-1):null;
+    const gapPre=(noA.length>1&&cusA.length>1)?noA.at(-2)-cusA.at(-2):null;
+    const outDn=outA.length>1?outA.at(-1)<outA.at(-2):false;
+    const sigs=[];
+    // 1 買點:展望 3 月均 <45(強 <40)
+    { const on=out3!=null&&out3<45, strong=out3!=null&&out3<40;
+      sigs.push({tone:on?'buy':'off', title:'🟢 買點 · 展望悲觀',
+        detail:`展望3月均 <b>${out3!=null?out3.toFixed(1):'—'}</b>（門檻 &lt;45，強訊號 &lt;40）`,
+        verdict:strong?'強力買點':on?'買點浮現':'未觸發',
+        stat:'回測:訊號當月買進，加權12月平均 +37.3%（寧晚勿早，早買僅 +10%）'}); }
+    // 2 減碼·加權:PMI 3 月均 自12月高點回落 ≥3 點
+    { const on=drop!=null&&drop>=3;
+      sigs.push({tone:on?'sell':'off', title:'🔴 減碼 · 加權(PMI回落)',
+        detail:`PMI3月均 ${pmi3!=null?pmi3.toFixed(1):'—'}，自12月高 ${pmi12hi!=null?pmi12hi.toFixed(1):'—'} 回落 <b>${drop!=null?drop:'—'}</b> 點（門檻 ≥3）`,
+        verdict:on?'加權減碼':'未觸發',
+        stat:'回測:4 次訊號後，加權12月平均 −7.3%（看回落、不是看 PMI 高）'}); }
+    // 3 減碼·電子:客戶存貨 ≥50
+    { const on=cus!=null&&cus>=50;
+      sigs.push({tone:on?'sell':'off', title:'🔴 減碼 · 電子(客戶存貨)',
+        detail:`客戶存貨 <b>${cus!=null?cus.toFixed(1):'—'}</b>（門檻 ≥50）`,
+        verdict:on?'電子減碼':'未觸發',
+        stat:'回測:訊號後電子3月中位 −0.5%；PMI&gt;60 就賣太早(之後仍 +8.5%)'}); }
+    // 4 頂部型態組合:客戶存貨≥50 + 訂單減存貨差縮 + 展望轉下
+    { const c1=cus!=null&&cus>=50, c2=gapNow!=null&&gapPre!=null&&gapNow<gapPre, c3=outDn, on=c1&&c2&&c3;
+      sigs.push({tone:on?'top':'off', title:'⚠️ 頂部型態組合',
+        detail:`客戶存貨≥50 ${c1?'✓':'✗'} · 訂單−存貨差縮 ${c2?'✓':'✗'} · 展望轉下 ${c3?'✓':'✗'}`,
+        verdict:on?'頂部型態成形':'未成形',
+        stat:'歷史型態:2018/3–9、2021/7–9、2026/9–11'}); }
+    const toneCol={buy:'#16a34a', sell:'#dc2626', top:'#f59e0b', off:'#94a3b8'};
+    sg.innerHTML=sigs.map(s=>{ const on=s.tone!=='off', col=toneCol[s.tone];
+      return `<div style="border:1px solid ${on?col+'88':p.border};border-left:4px solid ${col};border-radius:9px;padding:8px 10px;background:${on?col+'14':p.panel}">
+        <div style="font-size:12px;font-weight:700;margin-bottom:3px">${s.title}</div>
+        <div style="font-size:11px;line-height:1.5;color:var(--muted)">${s.detail}</div>
+        <div style="font-size:13px;font-weight:800;color:${on?col:'var(--muted)'};margin:3px 0 2px">${on?'● ':'○ '}${s.verdict}</div>
+        <div style="font-size:9.5px;color:var(--muted);line-height:1.4">${s.stat}</div></div>`;
+    }).join('');
+  }
   // 各指標每月柱狀圖(柱色:≥50 綠/<50 紅,虛線=50 榮枯線)
   const pmiFc={};
   const host=document.getElementById('pmiCharts');
