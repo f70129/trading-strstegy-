@@ -1,14 +1,10 @@
 {
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "note": "populated by .github/workflows/usrisk.yml on first run",
   "hyoas": {
     "source": "ICE BofA US HY OAS (FRED)",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "data": [
-      {
-        "date": "2024-12-27",
-        "v": 2.84
-      },
       {
         "date": "2024-12-30",
         "v": 2.94
@@ -2084,21 +2080,17 @@
       {
         "date": "2026-12-22",
         "v": 3.58
+      },
+      {
+        "date": "2026-12-23",
+        "v": 3.55
       }
     ]
   },
   "cot": {
     "source": "CFTC TFF E-MINI S&P 500 期貨(publicreporting.cftc.gov)",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "data": [
-      {
-        "date": "2023-12-05",
-        "levNet": -353424,
-        "amNet": 815718,
-        "levPct": -15.3,
-        "amPct": 35.2,
-        "oi": 2314400
-      },
       {
         "date": "2023-12-12",
         "levNet": -366291,
@@ -3370,17 +3362,21 @@
         "levPct": -6.7,
         "amPct": 33.6,
         "oi": 2648405
+      },
+      {
+        "date": "2026-12-21",
+        "levNet": -376183,
+        "amNet": 899685,
+        "levPct": -20.1,
+        "amPct": 48.0,
+        "oi": 1873642
       }
     ]
   },
   "ust10y": {
     "source": "US 10Y Treasury Yield (FRED DGS10)",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "data": [
-      {
-        "date": "2024-11-20",
-        "v": 4.41
-      },
       {
         "date": "2024-11-21",
         "v": 4.43
@@ -5456,17 +5452,17 @@
       {
         "date": "2026-12-21",
         "v": 5.02
+      },
+      {
+        "date": "2026-12-22",
+        "v": 5.02
       }
     ]
   },
   "curve": {
     "source": "US 10Y-2Y Treasury Spread (FRED T10Y2Y)",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "data": [
-      {
-        "date": "2024-11-21",
-        "v": 0.09
-      },
       {
         "date": "2024-11-22",
         "v": 0.04
@@ -7542,11 +7538,15 @@
       {
         "date": "2026-12-22",
         "v": 0.17
+      },
+      {
+        "date": "2026-12-23",
+        "v": 0.17
       }
     ]
   },
   "cycles": {
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "note": "模型估計(FRED 資料,位階 z×斜率四象限),僅供參考",
     "items": [
       {
@@ -7672,14 +7672,13 @@
         "series": "BAMLH0A0HYM2",
         "desc": "高收益債利差(反向:利差↑=信用收緊)",
         "span": "約 3–5 年",
-        "latest": 3.58,
-        "latestDate": "2026-12-22",
+        "latest": 3.55,
+        "latestDate": "2026-12-23",
         "phase": "下行探底",
         "pos": 87.5,
-        "z": -1.6,
+        "z": -1.5,
         "slope": "down",
         "spark": [
-          3.52,
           3.76,
           3.63,
           3.72,
@@ -7702,7 +7701,8 @@
           3.71,
           3.65,
           3.57,
-          3.58
+          3.58,
+          3.55
         ]
       },
       {
