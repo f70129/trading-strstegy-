@@ -1,7 +1,7 @@
 {
   "source": "CBOE Equity Put/Call Ratio (https://www.cboe.com/us/options/market_statistics/daily/)",
-  "updated": "2026-12-25",
-  "count": 161,
+  "updated": "2026-12-26",
+  "count": 162,
   "data": [
     {
       "date": "2026-05-21",
@@ -645,6 +645,10 @@
     },
     {
       "date": "2026-12-25",
+      "pc": 0.44
+    },
+    {
+      "date": "2026-12-26",
       "pc": 0.44
     }
   ]
