@@ -591,6 +591,21 @@ footer b{color:var(--ink-2)}
       </div>
     </section>
 
+    <!-- 散戶投資信心風向球:證券劃撥存款餘額 -->
+    <section class="card col-12" id="scdCard">
+      <div class="hd"><span class="t">散戶投資信心風向球</span><span class="s">證券劃撥存款月底餘額（央行·月）· 資金進場＝信心回升</span><div class="meta" id="scdMeta"></div></div>
+      <div class="body">
+        <div class="finra-stats">
+          <div class="ftile"><span class="lb">最新月底餘額</span><span class="vv" id="scdBal">—</span><span class="sub" id="scdBalSub">—</span></div>
+          <div class="ftile"><span class="lb">月增減</span><span class="vv" id="scdChg">—</span><span class="sub">資金進出</span></div>
+          <div class="ftile"><span class="lb">近 3 月趨勢</span><span class="vv" id="scdTrend">—</span><span class="sub" id="scdTrendSub">—</span></div>
+        </div>
+        <div class="mini-title" style="margin:4px 0 6px">月底餘額（兆元，近一年）· 柱色：較上月增綠／減紅，實斜線＝近 3 月趨勢，虛線＝外推下月</div>
+        <div id="chart-scd" class="echart" style="height:230px"></div>
+        <div class="mg-note" id="scdNote"></div>
+      </div>
+    </section>
+
     <!-- CBOE 股票 Put/Call 比率 -->
     <section class="card col-12" id="pccCard">
       <div class="hd"><span class="t">CBOE 股票 Put/Call 比率</span><span class="s">美股每日反向情緒 · 恐慌=潛在買點</span><div class="meta" id="pccMeta"></div></div>
@@ -928,6 +943,7 @@ async function loadAll(){
   if(!FINRA)loadFINRA(); // 美國 FINRA 月度融資餘額，與個股無關，載入一次即快取
   if(!USRISK)loadUSRISK(); // 美股即時槓桿/風險替代(HY利差日 + CFTC COT週) + 五大景氣循環，載入一次即快取
   if(!PMI_DATA)loadPMI(); // 台灣製造業 PMI 細項(中經院)，與個股無關，載入一次即快取
+  if(!SCD)loadSCD(); // 散戶投資信心風向球(證券劃撥存款餘額·央行)，與個股無關，載入一次即快取
   if(!PCC)loadPCC(); // CBOE 股票 Put/Call 比率（每日），與個股無關，載入一次即快取
   if(!OTC)loadOTC(); // 櫃買指數 × 融資減碼 追蹤，與個股無關，載入一次即快取
   if(!PCR)loadPCR(); // 台指選擇權 P/C 未平倉比回測，與個股無關，載入一次即快取
@@ -966,7 +982,7 @@ function updateHeader(id,name){
 /* ---------- render orchestrator ---------- */
 function renderAll(){
   if(!PRICE.length)return;
-  [renderMain,renderMACD,renderInst,renderMargin,renderScore,renderLevels,renderSignals,drawMacro,drawHolders,drawAAII,renderStockMargin,drawMarketMargin,drawFINRA,drawUSRISK,drawCycles,drawPMI,drawPCC,drawPCR,drawOTC,drawBreadth,drawRiskOverview,renderAdvice]
+  [renderMain,renderMACD,renderInst,renderMargin,renderScore,renderLevels,renderSignals,drawMacro,drawHolders,drawAAII,renderStockMargin,drawMarketMargin,drawFINRA,drawUSRISK,drawCycles,drawPMI,drawSCD,drawPCC,drawPCR,drawOTC,drawBreadth,drawRiskOverview,renderAdvice]
     .forEach(fn=>{try{fn();}catch(e){console.error(fn.name,e);}});
   requestAnimationFrame(()=>Object.values(charts).forEach(c=>c&&c.resize()));
 }
@@ -1029,6 +1045,7 @@ function setMacroMode(m,el){ macroMode=m; document.querySelectorAll('#macroModeB
 function zscore(arr){ const v=arr.filter(x=>x!=null&&isFinite(x)); if(v.length<2)return arr.map(()=>null); const m=v.reduce((a,b)=>a+b,0)/v.length; const sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1; return arr.map(x=>(x==null||!isFinite(x))?null:(x-m)/sd); }
 let USRISK=null, USRISK_LOADING=false;
 let PMI_DATA=null;
+let SCD=null;
 let BREADTH=null, BREADTH_LOADING=false;
 async function yGet(sym,range){
   try{
@@ -1793,6 +1810,57 @@ function drawPMI(){
   const fcv=pmiFc.pmi;
   const fcTxt=(fcv!=null)?`近 3 月斜率外推下月 PMI 約 <b style="color:${fcv>=50?'#16a34a':'#dc2626'}">${fcv.toFixed(1)}</b>（${fcv>=50?'仍擴張':'恐轉緊縮'}）。`:'';
   note.innerHTML=`最新 <b>${months.at(-1)}</b> 製造業 PMI <b style="color:${pv>=50?'#16a34a':'#dc2626'}">${pv!=null?pv.toFixed(1):'—'}</b>（${state}${dir(pv,ppv)}，${trend}）；${nTrend}。${fcTxt}<b>&gt;50</b> 代表擴張、<b>&lt;50</b> 代表緊縮，50 為榮枯分界。<span style="color:var(--muted)"> ※ 外推以近 3 個月斜率自最新值延伸一格,非正式預測;來源:${d.source||'中經院'};${d.note||''}僅供參考,非投資建議。</span>`;
+}
+
+/* ---------- 散戶投資信心風向球:證券劃撥存款餘額(央行),資料由 Action 寫入 scd.json ---------- */
+async function loadSCD(){
+  try{ const r=await fetch('scd.json',{cache:'no-store'}); if(r.ok){const j=await r.json(); if(j&&Array.isArray(j.balance)&&j.balance.length)SCD=j;} }catch(e){}
+  try{drawSCD();}catch(e){}
+}
+function drawSCD(){
+  const card=document.getElementById('scdCard'); if(!card)return; const p=pal();
+  const d=SCD;
+  if(!d||!d.balance||!d.balance.length){ metaChip('scdMeta','neu','等待 Action'); const nt=document.getElementById('scdNote'); if(nt)nt.textContent='證券劃撥存款餘額由每月 GitHub Action 自央行(data.gov.tw)寫入 scd.json;首次執行後顯示。'; return; }
+  const N=Math.min(12,d.balance.length);
+  const months=d.months.slice(-N), bal=d.balance.slice(-N);      // 億
+  const tri=bal.map(v=>+(v/10000).toFixed(2));                    // 兆
+  const last=bal.at(-1), prev=bal.length>1?bal.at(-2):null, chg=prev!=null?last-prev:null;
+  const mlabel=m=>(+m.split('-')[1])+'月';
+  // tiles
+  document.getElementById('scdBal').textContent=(last/10000).toFixed(2)+' 兆';
+  document.getElementById('scdBalSub').textContent=months.at(-1);
+  const ce=document.getElementById('scdChg'); if(chg!=null){ ce.textContent=(chg>=0?'+':'')+chg.toLocaleString('en-US')+' 億'; ce.style.color=chg>=0?'#16a34a':'#dc2626'; }
+  // 近 3 月趨勢(兆)+ 外推
+  const linCoef=arr=>{ const pts=arr.map((v,i)=>[i,v]).filter(x=>x[1]!=null); if(pts.length<2)return null;
+    const n=pts.length, sx=pts.reduce((a,x)=>a+x[0],0), sy=pts.reduce((a,x)=>a+x[1],0),
+      sxx=pts.reduce((a,x)=>a+x[0]*x[0],0), sxy=pts.reduce((a,x)=>a+x[0]*x[1],0);
+    const den=(n*sxx-sx*sx)||1, b=(n*sxy-sx*sy)/den, a=(sy-b*sx)/n; return {a,b}; };
+  const last3=tri.slice(-3), co3=linCoef(last3), up=co3?co3.b>=0:true, tcol=up?'#6366f1':'#f59e0b';
+  const te=document.getElementById('scdTrend'); te.textContent=up?'↑ 回升':'↓ 轉弱'; te.style.color=tcol;
+  document.getElementById('scdTrendSub').textContent='近3月斜率 '+(co3?(co3.b>=0?'+':'')+co3.b.toFixed(2)+' 兆/月':'—');
+  const lastIdx=N-1, n3=last3.length;
+  const trendData=new Array(N+1).fill(null); if(co3)for(let j=0;j<n3;j++)trendData[lastIdx-(n3-1)+j]=+(co3.a+co3.b*j).toFixed(2);
+  const fdata=new Array(N+1).fill(null); let fv=null;
+  if(co3){ fv=+(co3.a+co3.b*n3).toFixed(2); fdata[lastIdx]=+(co3.a+co3.b*(n3-1)).toFixed(2); fdata[N]=fv; }
+  let [fy,fm]=months.at(-1).split('-').map(Number); fm++; if(fm>12){fm=1;fy++;}
+  const cats=months.map(mlabel).concat([fm+'月(預)']);
+  const barData=tri.map((v,i)=>({value:v,itemStyle:{color:i>0&&tri[i]<tri[i-1]?'#dc2626':'#16a34a'}})).concat([null]);
+  const allv=tri.concat(fv!=null?[fv]:[]);
+  const lo=Math.floor(Math.min(...allv)*10-2)/10, hi=Math.ceil(Math.max(...allv)*10+2)/10;
+  const c=mk('chart-scd');
+  if(c)c.setOption({animation:false,
+    tooltip:{trigger:'axis',backgroundColor:p.panel,borderColor:p.border,borderWidth:1,textStyle:{color:p.ink,fontSize:11},valueFormatter:v=>v==null?'—':(+v).toFixed(2)+' 兆'},
+    grid:{left:46,right:14,top:12,bottom:24},
+    xAxis:{type:'category',data:cats,axisLabel:{color:p.muted,fontSize:10},axisTick:{show:false},axisLine:{lineStyle:{color:p.border}}},
+    yAxis:{type:'value',min:lo,max:hi,splitLine:{lineStyle:{color:p.grid}},axisLabel:{color:p.muted,fontSize:10,formatter:'{value}兆'},axisLine:{show:false},axisTick:{show:false}},
+    series:[{type:'bar',data:barData,barWidth:'55%',barCategoryGap:'20%'},
+      {name:'近3月趨勢',type:'line',data:trendData,showSymbol:false,smooth:false,z:3,lineStyle:{width:2,color:tcol},tooltip:{show:false}},
+      {name:'外推',type:'line',data:fdata,showSymbol:true,symbolSize:6,smooth:false,z:4,
+        lineStyle:{width:2,color:tcol,type:'dashed'},itemStyle:{color:tcol},
+        label:{show:true,position:'top',fontSize:10,fontWeight:700,color:tcol,formatter:o=>o.dataIndex===N&&o.value!=null?(+o.value).toFixed(2):''},tooltip:{show:false}}]},true);
+  metaChip('scdMeta', chg!=null?(chg>=0?'up':'down'):'neu', (last/10000).toFixed(2)+'兆 · '+months.at(-1));
+  const tone = chg==null?'' : chg>=0?'資金回流、散戶信心回升。' : '資金流出、散戶信心轉弱。';
+  document.getElementById('scdNote').innerHTML=`最新 <b>${months.at(-1)}</b> 證券劃撥存款餘額 <b>${(last/10000).toFixed(2)} 兆元</b>（月${chg>=0?'增':'減'} ${chg!=null?Math.abs(chg).toLocaleString('en-US'):'—'} 億）。${tone}此餘額是投資人擺在交割帳戶、準備買股的現金,俗稱散戶信心風向球,通常與成交量同向。<span style="color:var(--muted)"> ※ 來源:${d.source||'央行'};外推為近 3 月斜率延伸,非正式預測,僅供參考,非投資建議。</span>`;
 }
 
 
